@@ -55,7 +55,6 @@ type subjectPublicKeyBytesTestCase struct {
 func (tc subjectPublicKeyBytesTestCase) Name() string { return tc.name }
 
 func (tc subjectPublicKeyBytesTestCase) Test(t *testing.T) {
-	t.Helper()
 	got, err := x509utils.SubjectPublicKeyBytes(tc.pub)
 	if tc.wantErr != "" {
 		core.AssertError(t, err, "error")
@@ -78,8 +77,6 @@ func newSubjectPublicKeyBytesTestCase(name string, pub crypto.PublicKey,
 }
 
 func subjectPublicKeyBytesTestCases(t *testing.T) []subjectPublicKeyBytesTestCase {
-	t.Helper()
-
 	ecPub := mkKey(t).Public()
 	rsaPub := mkRSAKey(t).Public()
 	edPub := mkEd25519Key(t).Public()
@@ -120,8 +117,6 @@ type subjectPublicKeyHashTestCase struct {
 func (tc subjectPublicKeyHashTestCase) Name() string { return tc.name }
 
 func (tc subjectPublicKeyHashTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	h1, err1 := x509utils.SubjectPublicKeySHA1(tc.pub)
 	h224, err224 := x509utils.SubjectPublicKeySHA224(tc.pub)
 	h256, err256 := x509utils.SubjectPublicKeySHA256(tc.pub)
@@ -152,8 +147,6 @@ func newSubjectPublicKeyHashTestCase(name string, pub crypto.PublicKey,
 }
 
 func subjectPublicKeyHashTestCases(t *testing.T) []subjectPublicKeyHashTestCase {
-	t.Helper()
-
 	ecPub := mkKey(t).Public()
 
 	return core.S(

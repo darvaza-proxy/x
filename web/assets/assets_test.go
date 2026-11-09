@@ -118,8 +118,6 @@ func (tc assetHeaderTestCase) Name() string {
 }
 
 func (tc assetHeaderTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	rw := serveAsset(t, tc.asset)
 	core.AssertSliceEqual(t, tc.want,
 		rw.Header().Values(consts.RetryAfter), "Retry-After")
@@ -163,8 +161,6 @@ func (tc assetLastModifiedTestCase) Name() string {
 }
 
 func (tc assetLastModifiedTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	rw := serveAsset(t, tc.asset)
 	core.AssertSliceEqual(t, tc.want,
 		rw.Header().Values(consts.LastModified), "Last-Modified")

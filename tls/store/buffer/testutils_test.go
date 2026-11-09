@@ -60,8 +60,6 @@ func (spec certSpec) build(t *testing.T) *tls.Certificate {
 
 // template builds the x509 template, filling sensible validity defaults.
 func (spec certSpec) template(t *testing.T) *x509.Certificate {
-	t.Helper()
-
 	notBefore := time.Now().Add(-time.Hour)
 	notAfter := time.Now().Add(time.Hour)
 
@@ -98,7 +96,6 @@ func (spec certSpec) parentFor(t *testing.T, leafTmpl *x509.Certificate,
 }
 
 func mkSerial(t *testing.T) *big.Int {
-	t.Helper()
 	n, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 	core.AssertMustNoError(t, err, "serial")
 	return n
