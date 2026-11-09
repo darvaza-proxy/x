@@ -8,10 +8,13 @@ import (
 	"strings"
 
 	"darvaza.org/core"
-	"golang.org/x/net/idna"
 
 	"darvaza.org/x/fs"
 )
+
+// errMissingHost is the reason CleanURL gives for refusing a URL
+// whose authority names no host.
+const errMissingHost = core.StringError("missing host")
 
 // Clean normalises a URL path. It is aimed primarily at paths
 // destined for an outbound HTTP Location header, but is usable
@@ -61,10 +64,9 @@ func Clean(path string) (string, bool) {
 }
 
 // CleanURL normalises a URL reference intended for an outbound
-// HTTP Location header. The host is validated and lowercased
-// through core.SplitHostPort, converted to ASCII punycode via
-// idna.Display.ToASCII so non-ASCII labels are wire-safe, and
-// its port stripped when it matches the scheme's known default
+// HTTP Location header. The host is validated and put in its
+// canonical ASCII form through core.SplitAddrPortASCII, and its
+// port stripped when it matches the scheme's known default
 // (http/ws → 80, https/wss → 443). Scheme is preserved verbatim;
 // the path is reduced through Clean.
 //
@@ -73,22 +75,21 @@ func Clean(path string) (string, bool) {
 // mirrors that semantics rather than signalling escape
 // attempts to the caller.
 //
-// CleanURL is a composer, not an origin validator. When dest
-// is derived from untrusted input, the caller must validate
+// CleanURL is a composer, not an origin validator. When s is
+// derived from untrusted input, the caller must validate
 // origin or scheme before calling; CleanURL will happily
 // reassemble "https://evil.com/foo" as-is.
 //
-// Returns a non-nil error when url.Parse rejects the input or
-// core.SplitHostPort / idna rejects the host shape — either
-// indicates a malformed composition, a server-side bug rather
-// than an attack. Callers should surface this as 500.
+// Returns a non-nil error when url.Parse rejects the input,
+// core.SplitAddrPortASCII rejects the host or port, or the
+// authority has a port but no host.
 func CleanURL(s string) (string, error) {
 	u, err := url.Parse(s)
 	if err != nil {
 		return "", err
 	}
 	if u.Host != "" {
-		host, err := doCleanHost(u.Scheme, u.Host)
+		host, err := doCleanHost(u)
 		if err != nil {
 			return "", err
 		}
@@ -110,73 +111,68 @@ func CleanURL(s string) (string, error) {
 	return u.String(), nil
 }
 
-// doCleanHost normalises a URL-authority host[:port] for
-// CleanURL. Splits through core.SplitHostPort for IDN/IPv6-aware
-// validation and lowercasing, converts the resulting host to
-// ASCII punycode via idna.Display.ToASCII so u.String() doesn't
-// percent-escape non-ASCII labels on serialisation, strips the
-// port when it matches the scheme's known default, and
-// reassembles with IPv6 brackets as URL authorities require.
+// doCleanHost normalises the host[:port] of u for CleanURL. It
+// validates the host and port through checkCleanHost, drops the
+// port when it matches the scheme's known default, and joins
+// what remains.
 //
-// Returns a non-nil error when core.SplitHostPort or idna
-// rejects the host shape — surfaced to CleanURL's caller as a
-// malformed composition, not swallowed.
-func doCleanHost(scheme, hostPort string) (string, error) {
-	host, port, err := core.SplitHostPort(hostPort)
-	if err != nil {
-		return "", err
-	}
-	host, err = doCleanHostLabel(host)
-	if err != nil {
-		return "", err
-	}
-	if port == defaultPortFor(scheme) {
-		port = ""
-	}
-	if port == "" {
+// Returns a non-nil error when checkCleanHost rejects the
+// authority, surfaced to CleanURL's caller, not swallowed. A
+// refusal that names no address of its own names u instead, with
+// its password masked.
+func doCleanHost(u *url.URL) (string, error) {
+	host, port, err := checkCleanHost(u.Host)
+	switch {
+	case err != nil:
+		// bad host or port
+		return "", addrErr(u.Redacted(), err)
+	case port == "", port == defaultPortFor(u.Scheme):
+		// no port, or the scheme's default
 		return host, nil
+	default:
+		// host and port
+		return host + ":" + port, nil
 	}
-	return host + ":" + port, nil
 }
 
-// doCleanHostLabel takes the host returned by core.SplitHostPort
-// and shapes it for a URL authority: IPv4 in dotted-decimal,
-// IPv6 bracketed and canonicalised (netip.Addr.String() shortens
-// `::0001` → `::1` and lowercases hex digits), names converted
-// to ASCII punycode via idna.Display.ToASCII. The punycode step
-// sidesteps url.URL.String()'s percent-encoding of non-ASCII
-// bytes in u.Host — Unicode from core.SplitHostPort would
-// otherwise land as %XX on the wire.
-//
-// For names, RFC 1035's 63-byte-per-label limit is enforced
-// after the ASCII conversion: idna.Display doesn't verify DNS
-// length, and a punycode A-label expanded past 63 bytes would
-// otherwise reach clients that reject the redirect. IP literals
-// always fit well under the limit, so the check lives on the
-// name branch only.
-func doCleanHostLabel(host string) (string, error) {
-	if addr, ipErr := core.ParseAddr(host); ipErr == nil {
-		s := addr.String()
-		if addr.Is6() {
-			s = "[" + s + "]"
-		}
-		return s, nil
+// checkCleanHost splits hostPort through core.SplitAddrPortASCII,
+// which validates the host and port and puts the host in its
+// canonical ASCII form. It returns the host as a URL authority
+// writes it, an IPv6 address in brackets, and refuses an authority
+// with no host.
+func checkCleanHost(hostPort string) (host, port string, err error) {
+	addr, host, port, err := core.SplitAddrPortASCII(hostPort)
+	switch {
+	case err != nil:
+		// bad host or port
+		return "", "", err
+	case host == "":
+		// missing host
+		return "", "", errMissingHost
+	case addr.Is6():
+		// IPv6 address, with or without a port
+		return "[" + host + "]", port, nil
+	default:
+		// IPv4 address or name, with or without a port
+		return host, port, nil
 	}
+}
 
-	// core.SplitHostPort's validName already gated host through
-	// idna.Display.ToUnicode; the matching ToASCII call in the
-	// same Display profile cannot reject what ToUnicode accepted.
-	// core.Must lets a future idna or core drift surface loudly.
-	s := core.Must(idna.Display.ToASCII(host))
-	for label := range strings.SplitSeq(s, ".") {
-		if len(label) > 63 {
-			return "", &net.AddrError{
-				Err:  "label exceeds 63-byte DNS limit",
-				Addr: host,
-			}
-		}
+// addrErr returns err when it is a *net.AddrError already, or a
+// new one naming addr with err as the reason, and nil for a nil
+// err.
+func addrErr(addr string, err error) *net.AddrError {
+	switch e := err.(type) {
+	case nil:
+		// nothing to wrap
+		return nil
+	case *net.AddrError:
+		// names its own address; a typed nil stays nil
+		return e
+	default:
+		// a reason, named by addr
+		return &net.AddrError{Err: err.Error(), Addr: addr}
 	}
-	return s, nil
 }
 
 // defaultPortFor returns the port a URL of the scheme takes when the
