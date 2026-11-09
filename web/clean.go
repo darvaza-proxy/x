@@ -20,6 +20,10 @@ const errMissingHost = core.StringError("missing host")
 // whose authority holds more than one ":" outside brackets.
 const errTooManyColons = core.StringError("too many colons in address")
 
+// errInvalidPort is the reason CleanURL gives for refusing a URL
+// whose port is 0.
+const errInvalidPort = core.StringError("invalid port")
+
 // Clean normalises a URL path.
 //
 // Backslashes are replaced with forward slashes before reduction
@@ -83,8 +87,8 @@ func Clean(path string) (string, bool) {
 //
 // Returns a non-nil error when url.Parse rejects the input,
 // core.SplitAddrPortASCII rejects the host or port, or the
-// authority holds more than one ":" outside brackets or has a
-// colon but no host.
+// authority holds more than one ":" outside brackets, has a colon
+// but no host or has port 0.
 func CleanURL(s string) (string, error) {
 	u, err := url.Parse(s)
 	if err != nil {
@@ -142,8 +146,9 @@ func doCleanHost(u *url.URL) (string, error) {
 // canonical ASCII form. An empty port is dropped before the split.
 // It returns the host as a URL authority writes it, an IPv6
 // address in brackets, and refuses an authority with more than one
-// ":" outside brackets, as an IPv6 address needs them, and one
-// with a colon but no host.
+// ":" outside brackets, as an IPv6 address needs them, one with a
+// colon but no host and one with port 0, whose refusal names the
+// host and port.
 func checkCleanHost(hostPort string) (host, port string, err error) {
 	switch {
 	case !strings.HasPrefix(hostPort, "[") && strings.Count(hostPort, ":") > 1:
@@ -166,6 +171,10 @@ func checkCleanHost(hostPort string) (host, port string, err error) {
 	case host == "":
 		// missing host
 		return "", "", errMissingHost
+	case port == "0":
+		// port 0, which the split returns without its padding,
+		// named by the host and port as given
+		return "", "", addrErr(hostPort, errInvalidPort)
 	case addr.Is6():
 		// IPv6 address, with or without a port
 		return "[" + host + "]", port, nil

@@ -328,6 +328,12 @@ func cleanURLTestCases() []cleanURLTestCase {
 		// the 0-65535 range; SplitAddrPortASCII rejects.
 		newCleanURLHostErrorTestCase("port out of range",
 			"example.com:99999"),
+		// Error path: url.Parse accepts port 0, which is invalid in
+		// a URL as nothing can answer it; CleanURL rejects.
+		newCleanURLHostErrorTestCase("port 0 rejected",
+			"example.com:0"),
+		newCleanURLHostErrorTestCase("padded port 0 rejected",
+			"example.com:00"),
 		// Error path: SplitAddrPortASCII rejects a label over the
 		// 63-byte DNS limit, in Unicode as in punycode.
 		newCleanURLHostErrorTestCase("Unicode label too long",

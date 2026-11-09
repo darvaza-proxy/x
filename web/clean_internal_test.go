@@ -99,6 +99,7 @@ type checkCleanHostTestCase struct {
 	hostPort string
 	wantHost string
 	wantPort string
+	wantAddr string
 }
 
 func (tc checkCleanHostTestCase) Name() string {
@@ -107,9 +108,17 @@ func (tc checkCleanHostTestCase) Name() string {
 
 func (tc checkCleanHostTestCase) Test(t *testing.T) {
 	host, port, err := checkCleanHost(tc.hostPort)
-	if tc.wantErr != nil {
+	switch {
+	case tc.wantAddr != "":
+		// a refusal naming its address
+		ae := core.AssertMustErrorAs[*net.AddrError](t, err, "error")
+		core.AssertEqual(t, tc.wantAddr, ae.Addr, "Addr")
+		core.AssertEqual(t, tc.wantErr.Error(), ae.Err, "Err")
+	case tc.wantErr != nil:
+		// a reason alone
 		core.AssertErrorIs(t, err, tc.wantErr, "error")
-	} else {
+	default:
+		// accepted
 		core.AssertNoError(t, err, "error")
 	}
 	core.AssertEqual(t, tc.wantHost, host, "host")
@@ -123,6 +132,7 @@ func newCheckCleanHostTestCase(name, hostPort,
 		hostPort: hostPort,
 		wantHost: wantHost,
 		wantPort: wantPort,
+		wantAddr: "",
 		wantErr:  nil,
 	}
 }
@@ -137,6 +147,24 @@ func newCheckCleanHostErrTestCase(name, hostPort string,
 		hostPort: hostPort,
 		wantHost: "",
 		wantPort: "",
+		wantAddr: "",
+		wantErr:  wantErr,
+	}
+}
+
+// newCheckCleanHostAddrErrTestCase is a row refused through a
+// *net.AddrError naming hostPort, with wantErr as its reason.
+func newCheckCleanHostAddrErrTestCase(name, hostPort string,
+	wantErr error) checkCleanHostTestCase {
+	if wantErr == nil {
+		panic("newCheckCleanHostAddrErrTestCase: nil wantErr")
+	}
+	return checkCleanHostTestCase{
+		name:     name,
+		hostPort: hostPort,
+		wantHost: "",
+		wantPort: "",
+		wantAddr: hostPort,
 		wantErr:  wantErr,
 	}
 }
@@ -159,6 +187,12 @@ func checkCleanHostTestCases() []checkCleanHostTestCase {
 			":", errMissingHost),
 		newCheckCleanHostErrTestCase("IPv6 without brackets",
 			"::1", errTooManyColons),
+		newCheckCleanHostAddrErrTestCase("port 0",
+			"example.com:0", errInvalidPort),
+		newCheckCleanHostAddrErrTestCase("padded port 0",
+			"example.com:00", errInvalidPort),
+		newCheckCleanHostAddrErrTestCase("IPv6 port 0",
+			"[::1]:0", errInvalidPort),
 	}
 }
 

@@ -115,6 +115,8 @@ func redirectTestCases() []redirectTestCase {
 		// SplitAddrPortASCII rejects a port out of range.
 		newRedirectErrorTestCase("port out of range",
 			"https://example.com:99999/x"),
+		// CleanURL refuses port 0.
+		newRedirectErrorTestCase("port 0", "https://example.com:0/x"),
 		// SplitAddrPortASCII rejects labels over 63 bytes.
 		newRedirectErrorTestCase("DNS label too long",
 			"https://"+strings.Repeat("a", 64)+".example.com/x"),
