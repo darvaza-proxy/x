@@ -56,15 +56,21 @@ func appendIPAddresses(names []string, addrs []net.IP) []string {
 	return names
 }
 
-// Hostname sanitises the host of a parsed URL, returning the name, or the
-// IP address without brackets.
+// Hostname sanitises the host of a parsed URL, removing its port, and
+// returns the name, in the ASCII form certificates carry, or the IP
+// address without brackets. A nil URL is refused.
 func Hostname(u *url.URL) (string, bool) {
+	if u == nil {
+		// no URL
+		return "", false
+	}
 	return SanitizeName(u.Host)
 }
 
 // SanitizeName validates a host name, removing its port and brackets if
-// present, and returns the name, or the IP address without brackets.
-// Certificates are looked up by the key NameAsKey gives.
+// present, and returns the name, in the ASCII form certificates carry,
+// or the IP address without brackets. Certificates are looked up by the
+// key NameAsKey gives.
 func SanitizeName(name string) (string, bool) {
 	host, addr, ok := doSanitizeName(name)
 	switch {
@@ -97,37 +103,28 @@ func NameAsKey(name string) (string, bool) {
 }
 
 // doSanitizeName validates a host name, removing its port and brackets
-// if present, and returns either the name or, when it holds an IP
-// address, that address with any 4-in-6 mapping and scope zone dropped.
+// if present, and returns either the name, in the ASCII form
+// certificates carry, or, when it holds an IP address, that address
+// with any 4-in-6 mapping and scope zone dropped. Names stores an IP
+// address in that form, so its keys meet those the lookups build.
 func doSanitizeName(name string) (string, netip.Addr, bool) {
 	if name == "" {
 		return "", netip.Addr{}, false
 	}
 
-	host, _, err := core.SplitHostPort(name)
+	addr, host, _, err := core.SplitAddrPortASCII(name)
 	switch {
 	case err != nil, host == "":
 		// invalid, or a port alone
 		return "", netip.Addr{}, false
+	case addr.IsValid():
+		// an IP address
+		return "", addr.Unmap().WithZone(""), true
 	default:
-		if addr, err := sanitizeAddr(host); err == nil {
-			return "", addr, true
-		}
-		// SplitHostPort refuses a name holding '%', so a name carries no
-		// scope zone to strip.
+		// SplitAddrPortASCII refuses a name holding '%', so a name
+		// carries no scope zone to strip.
 		return host, netip.Addr{}, true
 	}
-}
-
-// sanitizeAddr parses an IP address and canonicalises it into the single form
-// the certificate name keys use — dropping any 4-in-6 mapping and scope zone —
-// so the keys Names stores and those the lookups build agree.
-func sanitizeAddr(name string) (netip.Addr, error) {
-	addr, err := core.ParseAddr(name)
-	if err != nil {
-		return netip.Addr{}, err
-	}
-	return addr.Unmap().WithZone(""), nil
 }
 
 // bracketAddr formats an IP address in brackets, the form an IP address
@@ -136,10 +133,13 @@ func bracketAddr(addr netip.Addr) string {
 	return fmt.Sprintf("[%s]", addr)
 }
 
-// NameAsIP takes an IP address and returns it in brackets, the key
-// certificates are looked up by. A name is refused.
+// NameAsIP takes an IP address, removing its port and brackets if
+// present, and returns it in brackets, the key certificates are looked
+// up by, with any 4-in-6 mapping and scope zone dropped. A name is
+// refused.
 func NameAsIP(name string) (string, bool) {
-	if addr, err := sanitizeAddr(name); err == nil {
+	if _, addr, ok := doSanitizeName(name); ok && addr.IsValid() {
+		// an IP address, in brackets
 		return bracketAddr(addr), true
 	}
 	return "", false

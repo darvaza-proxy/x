@@ -1,5 +1,7 @@
 package certpool_test
 
+// cspell:words fsqu
+
 import (
 	"context"
 	"crypto/x509"
@@ -62,7 +64,8 @@ func TestPutDuplicateReportsExists(t *testing.T) {
 
 // putCertNameTestCase confirms Put under a name the certificate carries,
 // once AddCert has stored it, reports ErrExists. An IP address meets the
-// bracketed form it is stored under.
+// bracketed form it is stored under, and an international name, in either
+// spelling, the ASCII form the certificate carries.
 type putCertNameTestCase struct {
 	mk       func(*testing.T, string) testCert
 	caseName string
@@ -101,8 +104,12 @@ func newPutCertNameTestCaseIP(caseName, ip, name string) putCertNameTestCase {
 
 func putCertNameTestCases() []putCertNameTestCase {
 	return core.S(
-		newPutCertNameTestCase("DNS name", "put.example.com",
+		newPutCertNameTestCase("ASCII name", "put.example.com",
 			"put.example.com"),
+		newPutCertNameTestCase("punycode name", "xn--fsqu00a.example",
+			"xn--fsqu00a.example"),
+		newPutCertNameTestCase("international name", "xn--fsqu00a.example",
+			"例子.example"),
 		newPutCertNameTestCaseIP("IPv4 address", "203.0.113.7",
 			"203.0.113.7"),
 		newPutCertNameTestCaseIP("IPv6 address with port", "2001:db8::1",
@@ -163,7 +170,7 @@ func putUnnamedTestCases(t *testing.T) []putUnnamedTestCase {
 	ca := mkTestCA(t, "Unnamed Root", nil)
 
 	return core.S(
-		newPutUnnamedTestCase("DNS name", leaf.cert),
+		newPutUnnamedTestCase("ASCII name", leaf.cert),
 		newPutUnnamedTestCase("no name", ca.cert),
 		newPutUnnamedTestCaseHeld("held", leaf.cert),
 	)
@@ -261,7 +268,9 @@ func TestDeleteRemovesByName(t *testing.T) {
 
 // deleteCertNameTestCase confirms Delete removes a certificate AddCert
 // stored, by a name the certificate carries, after which Get misses. An
-// IP address meets the bracketed form it is stored under.
+// IP address meets the bracketed form it is stored under, and an
+// international name, in either spelling, the ASCII form the certificate
+// carries.
 type deleteCertNameTestCase struct {
 	mk       func(*testing.T, string) testCert
 	caseName string
@@ -305,8 +314,12 @@ func newDeleteCertNameTestCaseIP(caseName, ip,
 
 func deleteCertNameTestCases() []deleteCertNameTestCase {
 	return core.S(
-		newDeleteCertNameTestCase("DNS name", "del.example.com",
+		newDeleteCertNameTestCase("ASCII name", "del.example.com",
 			"del.example.com"),
+		newDeleteCertNameTestCase("punycode name", "xn--fsqu00a.example",
+			"xn--fsqu00a.example"),
+		newDeleteCertNameTestCase("international name", "xn--fsqu00a.example",
+			"例子.example"),
 		newDeleteCertNameTestCaseIP("IPv4 address", "203.0.113.7",
 			"203.0.113.7"),
 		newDeleteCertNameTestCaseIP("IPv6 address with port", "2001:db8::1",

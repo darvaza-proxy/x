@@ -1,5 +1,7 @@
 package x509utils_test
 
+// cspell:words fsqu
+
 import (
 	"crypto/x509"
 	"net"
@@ -13,6 +15,7 @@ import (
 )
 
 var (
+	_ core.TestCase = hostnameTestCase{}
 	_ core.TestCase = nameAsIPTestCase{}
 	_ core.TestCase = nameAsKeyTestCase{}
 	_ core.TestCase = nameAsSuffixTestCase{}
@@ -21,8 +24,9 @@ var (
 	_ core.TestCase = sanitizeNameTestCase{}
 )
 
-// nameAsIPTestCase exercises NameAsIP: a parseable address is bracketed and
-// accepted, anything else is rejected.
+// nameAsIPTestCase exercises NameAsIP: an IP address, or a host UTS 46 maps
+// into one, comes back without its port, normalised and in brackets, and
+// a name, an invalid address or a port alone is refused.
 type nameAsIPTestCase struct {
 	input    string
 	expected string
@@ -65,10 +69,19 @@ func nameAsIPTestCases() []nameAsIPTestCase {
 		newNameAsIPTestCaseRefused("hostname", "a.b.c"),
 		newNameAsIPTestCase("bare zero", "0", "[0.0.0.0]"),
 		newNameAsIPTestCase("IPv4", "1.2.3.4", "[1.2.3.4]"),
+		// A host UTS 46 maps into an IP address comes back as that address.
+		newNameAsIPTestCase("full-width IPv4", "１２７．０．０．１",
+			"[127.0.0.1]"),
 		newNameAsIPTestCaseRefused("overflow octet", "1.2.3.400"),
 		newNameAsIPTestCase("IPv6 unspecified", "::", "[::]"),
 		newNameAsIPTestCase("IPv4-mapped IPv6", "::ffff:1.2.3.4", "[1.2.3.4]"),
 		newNameAsIPTestCase("zoned link-local", "fe80::1%eth0", "[fe80::1]"),
+		// The port and brackets come off an address.
+		newNameAsIPTestCase("bracketed IPv6", "[::1]", "[::1]"),
+		newNameAsIPTestCase("IPv4 with port", "1.2.3.4:443", "[1.2.3.4]"),
+		newNameAsIPTestCase("IPv6 with port", "[::1]:443", "[::1]"),
+		// A port alone names no address.
+		newNameAsIPTestCaseRefused("port only", ":443"),
 		newNameAsIPTestCaseRefused("FQDN", "foo.example.org"),
 	)
 }
@@ -123,6 +136,12 @@ func nameAsKeyTestCases() []nameAsKeyTestCase {
 			"mixed.case.org"),
 		newNameAsKeyTestCase("bracketed name", "[Example.COM]:443",
 			"example.com"),
+		// An international name comes back in the ASCII form certificates
+		// carry, whichever spelling it arrives in.
+		newNameAsKeyTestCase("punycode name", "xn--fsqu00a.example",
+			"xn--fsqu00a.example"),
+		newNameAsKeyTestCase("international name", "例子.example",
+			"xn--fsqu00a.example"),
 		// An IP address comes back in brackets, the form Names stores.
 		newNameAsKeyTestCase("IPv4", "1.2.3.4", "[1.2.3.4]"),
 		newNameAsKeyTestCase("IPv4 with port", "203.0.113.7:443",
@@ -220,7 +239,7 @@ func TestNameAsSuffix(t *testing.T) {
 
 // sanitizeNameTestCase exercises SanitizeName: the name is split from its
 // optional port and case-folded to the form Names stores under (RFC 6125),
-// with IP addresses normalised.
+// an international name in its ASCII form, with IP addresses normalised.
 type sanitizeNameTestCase struct {
 	input    string
 	expected string
@@ -274,6 +293,14 @@ func sanitizeNameTestCases() []sanitizeNameTestCase {
 			"www.example.com"),
 		newSanitizeNameTestCase("mixed case with port", "Mixed.Case.ORG:443",
 			"mixed.case.org"),
+		// An international name comes back in the ASCII form certificates
+		// carry, whichever spelling it arrives in.
+		newSanitizeNameTestCase("punycode name", "xn--fsqu00a.example",
+			"xn--fsqu00a.example"),
+		newSanitizeNameTestCase("punycode uppercase", "XN--FSQU00A.example",
+			"xn--fsqu00a.example"),
+		newSanitizeNameTestCase("international name", "例子.example",
+			"xn--fsqu00a.example"),
 		// A label holds up to 63 octets, and a name up to 253.
 		newSanitizeNameTestCase("63-octet label", label63, label63),
 		newSanitizeNameTestCase("253-octet name", name253, name253),
@@ -301,7 +328,7 @@ func sanitizeNameTestCases() []sanitizeNameTestCase {
 		// An IP scope zone is stripped on the IP branch by WithZone("").
 		newSanitizeNameTestCase("IPv6 zone", "[fe80::1%eth0]:443",
 			"fe80::1"),
-		// SplitHostPort refuses a name holding '%', so a name carries no
+		// The split refuses a name holding '%', so a name carries no
 		// zone to strip.
 		newSanitizeNameTestCaseRefused("percent in host", "foo%bar.example"),
 		// A port alone names no host.
@@ -485,11 +512,69 @@ func TestNamesIPLengths(t *testing.T) {
 	core.RunTestCases(t, namesIPTestCases())
 }
 
-// TestHostname confirms Hostname sanitises a URL host the same way SanitizeName
-// does: it strips the port and folds case.
+// hostnameTestCase exercises Hostname on a URL's host: the port is
+// stripped, the case folded, an international name given in its ASCII
+// form, and an IP address without brackets. An empty or invalid host, and
+// a nil URL, are refused.
+type hostnameTestCase struct {
+	u        *url.URL
+	expected string
+	name     string
+}
+
+func (tc hostnameTestCase) Name() string { return tc.name }
+
+// wantRefused tells whether the row expects Hostname to refuse its URL.
+// Acceptance and a non-empty result are inseparable, so a row with an
+// empty expected expects a refusal.
+func (tc hostnameTestCase) wantRefused() bool {
+	return tc.expected == ""
+}
+
+func (tc hostnameTestCase) Test(t *testing.T) {
+	got, ok := x509utils.Hostname(tc.u)
+	core.AssertEqual(t, tc.expected, got, "host")
+	core.AssertEqual(t, !tc.wantRefused(), ok, "ok")
+}
+
+func newHostnameTestCase(name, host, expected string) hostnameTestCase {
+	return hostnameTestCase{
+		u:        &url.URL{Host: host},
+		expected: mustNotZero(expected, "hostnameTestCase: every accepted row must state the name it gives"),
+		name:     name,
+	}
+}
+
+func newHostnameTestCaseRefused(name, host string) hostnameTestCase {
+	return hostnameTestCase{
+		u:        &url.URL{Host: host},
+		expected: "",
+		name:     name,
+	}
+}
+
+func newHostnameTestCaseNil(name string) hostnameTestCase {
+	return hostnameTestCase{
+		u:        nil,
+		expected: "",
+		name:     name,
+	}
+}
+
 func TestHostname(t *testing.T) {
-	u := &url.URL{Host: "WWW.Example.COM:443"}
-	got, ok := x509utils.Hostname(u)
-	core.AssertMustTrue(t, ok, "ok")
-	core.AssertEqual(t, "www.example.com", got, "host")
+	core.RunTestCases(t, core.S(
+		newHostnameTestCase("port and case", "WWW.Example.COM:443",
+			"www.example.com"),
+		newHostnameTestCase("international name", "例子.example:443",
+			"xn--fsqu00a.example"),
+		// An IP address comes back without brackets.
+		newHostnameTestCase("IPv4 address with port", "203.0.113.7:443",
+			"203.0.113.7"),
+		newHostnameTestCase("IPv6 address with port", "[2001:DB8::1]:443",
+			"2001:db8::1"),
+		// An empty or invalid host is refused.
+		newHostnameTestCaseRefused("empty host", ""),
+		newHostnameTestCaseRefused("port 65536", "example.com:65536"),
+		newHostnameTestCaseNil("nil URL"),
+	))
 }
