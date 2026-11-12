@@ -38,8 +38,8 @@ addrs, err := net.JoinAllHostPorts([]string{"example.com", "::1"},
 * `JoinAllHostPorts` joins every host with every port.
 * `Dialer` is an interface for `DialContext`, which `*net.Dialer`
   satisfies.
-* `Addr`, `Conn`, `IP`, `Listener`, `TCPAddr`, `TCPConn` and `TCPListener`
-  are aliases of the standard types.
+* `Addr`, `AddrError`, `Conn`, `IP`, `Listener`, `TCPAddr`, `TCPConn` and
+  `TCPListener` are aliases of the standard types.
 
 ## Packages
 
