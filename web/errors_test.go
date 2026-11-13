@@ -125,6 +125,10 @@ func redirectTestCases() []redirectTestCase {
 		// CleanURL refuses an authority with an "@" but no host.
 		newRedirectErrorTestCase("userinfo without host",
 			"https://user@/x"),
+		// CleanURL refuses a URL naming no host under a scheme with
+		// a known default port.
+		newRedirectErrorTestCase("empty authority", "https:///x"),
+		newRedirectErrorTestCase("path after scheme", "https:/x"),
 	}
 }
 

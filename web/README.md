@@ -66,12 +66,13 @@ Three helpers normalise URL paths and references:
   silently stripped — `CleanURL` mirrors browser URL clamping
   rather than signalling escape attempts. Returns a non-nil
   error when the input is not a valid URL, its host or port is
-  invalid, or the authority holds more than one `:` outside
-  brackets, has a colon or an `@` but no host, or has port 0.
-  `CleanURL` changes how `s` is written, not where it points:
-  `https://evil.com/foo` comes back as it is. When `s` comes
-  from untrusted input, the caller must validate origin or
-  scheme before calling.
+  invalid, the URL names no host under a scheme with a known
+  default port, or the authority holds more than one `:`
+  outside brackets, has a colon or an `@` but no host, or has
+  port 0. `CleanURL` changes how `s` is written, not where it
+  points: `https://evil.com/foo` comes back as it is. When `s`
+  comes from untrusted input, the caller must validate origin
+  or scheme before calling.
 
 ### RESTful Handlers
 

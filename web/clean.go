@@ -13,7 +13,7 @@ import (
 )
 
 // errMissingHost is the reason CleanURL gives for refusing a URL
-// whose authority names no host.
+// naming no host.
 const errMissingHost = core.StringError("missing host")
 
 // errTooManyColons is the reason CleanURL gives for refusing a URL
@@ -86,7 +86,8 @@ func Clean(path string) (string, bool) {
 // before calling.
 //
 // Returns a non-nil error when url.Parse rejects the input,
-// core.SplitAddrPortASCII rejects the host or port, or the
+// core.SplitAddrPortASCII rejects the host or port, the URL
+// names no host under a scheme with a known default port, or the
 // authority holds more than one ":" outside brackets, has a colon
 // or an "@" but no host, or has port 0.
 func CleanURL(s string) (string, error) {
@@ -104,8 +105,13 @@ func CleanURL(s string) (string, error) {
 	case u.User != nil:
 		// an "@" but no host
 		return "", addrErr(u.Redacted(), errMissingHost)
+	case needsHost(u.Scheme):
+		// no host, under a scheme with a known default port
+		return "", addrErr(u.Redacted(), errMissingHost)
 	default:
-		// no authority, or an empty one
+		// no authority, or an empty one, under a scheme with no
+		// known default port or under no scheme, as in "file:///x"
+		// or "/x"
 	}
 	if u.Path == "" {
 		return u.String(), nil
@@ -188,6 +194,12 @@ func checkCleanHost(hostPort string) (host, port string, err error) {
 		// IPv4 address or name, with or without a port
 		return host, port, nil
 	}
+}
+
+// needsHost tells whether CleanURL requires a URL of the scheme to
+// name a host, which it does for a scheme with a known default port.
+func needsHost(scheme string) bool {
+	return defaultPortFor(scheme) != ""
 }
 
 // addrErr returns err when it is a *net.AddrError already, or a

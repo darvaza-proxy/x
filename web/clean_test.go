@@ -294,6 +294,9 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https://example.com:80/x", "https://example.com:80/x"),
 		newCleanURLTestCase("protocol-relative default port preserved",
 			"//example.com:80/x", "//example.com:80/x"),
+		// No host, under a scheme with no known default port.
+		newCleanURLTestCase("file empty authority preserved",
+			"file:///x", "file:///x"),
 		// Error path: url.Parse rejects the input.
 		newCleanURLErrorTestCase("invalid percent escape", "/%ZZ", "%ZZ"),
 		// Error path: SplitAddrPortASCII rejects a trailing dot.
@@ -318,6 +321,20 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"ftp://user@/x"),
 		newCleanURLInputErrorTestCase("protocol-relative @ without host rejected",
 			"//@/x"),
+		// Error path: a URL naming no host under a scheme with a
+		// known default port, through an empty authority or no
+		// authority at all.
+		newCleanURLInputErrorTestCase("empty authority rejected",
+			"https:///x"),
+		newCleanURLInputErrorTestCase("ws empty authority rejected",
+			"ws:///x"),
+		newCleanURLErrorTestCase("empty authority without path rejected",
+			"https://", "https:"),
+		newCleanURLInputErrorTestCase("scheme alone rejected", "https:"),
+		newCleanURLInputErrorTestCase("path after scheme rejected",
+			"https:/x"),
+		newCleanURLInputErrorTestCase("opaque reference rejected",
+			"https:x"),
 		// Error path: an IPv6 address needs brackets in a URL
 		// authority; net/url reads the text after the last ":" as
 		// the port.
