@@ -57,20 +57,20 @@ Three helpers normalise URL paths and references:
   strips leading rooted `/..` escape blocks, and preserves a
   trailing slash. The second return is `false` when literal
   `/..` blocks had to be discarded.
-* `CleanURL(s)` normalises a URL reference for an outbound
-  `Location` header. It normalises the host (lowercased, IDN
-  labels converted to ASCII punycode, IPv6 canonicalised) and
-  strips the default port when it matches the scheme
-  (`http`/`ws` → 80, `https`/`wss` → 443); the scheme passes
-  through verbatim and the path is reduced through `Clean`.
-  Leading rooted `/..` is silently stripped — `CleanURL`
-  mirrors browser URL clamping rather than signalling escape
-  attempts. Returns a non-nil error when the input is not a
-  valid URL, its host or port is invalid, or the authority has
-  a port but no host.
-  `CleanURL` is a composer, not an origin validator — callers
-  passing untrusted input must allowlist scheme or origin
-  themselves.
+* `CleanURL(s)` normalises a URL reference. It normalises the
+  host (lowercased, IDN labels converted to ASCII punycode, IPv6
+  canonicalised) and strips an empty port, or the default
+  port when it matches the scheme (`http`/`ws` → 80,
+  `https`/`wss` → 443); the scheme passes through verbatim and
+  the path is reduced through `Clean`. Leading rooted `/..` is
+  silently stripped — `CleanURL` mirrors browser URL clamping
+  rather than signalling escape attempts. Returns a non-nil
+  error when the input is not a valid URL, its host or port is
+  invalid, or the authority holds more than one `:` outside
+  brackets or has a colon but no host. `CleanURL` changes how
+  `s` is written, not where it points: `https://evil.com/foo`
+  comes back as it is. When `s` comes from untrusted input, the
+  caller must validate origin or scheme before calling.
 
 ### RESTful Handlers
 

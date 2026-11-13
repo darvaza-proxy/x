@@ -16,9 +16,11 @@ import (
 // whose authority names no host.
 const errMissingHost = core.StringError("missing host")
 
-// Clean normalises a URL path. It is aimed primarily at paths
-// destined for an outbound HTTP Location header, but is usable
-// wherever a URL path needs to be reduced to a canonical form.
+// errTooManyColons is the reason CleanURL gives for refusing a URL
+// whose authority holds more than one ":" outside brackets.
+const errTooManyColons = core.StringError("too many colons in address")
+
+// Clean normalises a URL path.
 //
 // Backslashes are replaced with forward slashes before reduction
 // (matching WHATWG URL-path normalisation); the path is then
@@ -63,26 +65,26 @@ func Clean(path string) (string, bool) {
 	return cleaned, ok
 }
 
-// CleanURL normalises a URL reference intended for an outbound
-// HTTP Location header. The host is validated and put in its
-// canonical ASCII form through core.SplitAddrPortASCII, and its
-// port stripped when it matches the scheme's known default
-// (http/ws → 80, https/wss → 443). Scheme is preserved verbatim;
-// the path is reduced through Clean.
+// CleanURL normalises a URL reference. The host is validated and
+// put in its canonical ASCII form through core.SplitAddrPortASCII,
+// and its port stripped when it is empty or matches the scheme's
+// known default (http/ws → 80, https/wss → 443). Scheme is
+// preserved verbatim; the path is reduced through Clean.
 //
 // Leading rooted /.. is silently stripped from the path —
 // browser URL resolution clamps /.. at root, and CleanURL
 // mirrors that semantics rather than signalling escape
 // attempts to the caller.
 //
-// CleanURL is a composer, not an origin validator. When s is
-// derived from untrusted input, the caller must validate
-// origin or scheme before calling; CleanURL will happily
-// reassemble "https://evil.com/foo" as-is.
+// CleanURL changes how s is written, not where it points:
+// "https://evil.com/foo" comes back as it is. When s comes from
+// untrusted input, the caller must validate origin or scheme
+// before calling.
 //
 // Returns a non-nil error when url.Parse rejects the input,
 // core.SplitAddrPortASCII rejects the host or port, or the
-// authority has a port but no host.
+// authority holds more than one ":" outside brackets or has a
+// colon but no host.
 func CleanURL(s string) (string, error) {
 	u, err := url.Parse(s)
 	if err != nil {
@@ -137,10 +139,25 @@ func doCleanHost(u *url.URL) (string, error) {
 
 // checkCleanHost splits hostPort through core.SplitAddrPortASCII,
 // which validates the host and port and puts the host in its
-// canonical ASCII form. It returns the host as a URL authority
-// writes it, an IPv6 address in brackets, and refuses an authority
-// with no host.
+// canonical ASCII form. An empty port is dropped before the split.
+// It returns the host as a URL authority writes it, an IPv6
+// address in brackets, and refuses an authority with more than one
+// ":" outside brackets, as an IPv6 address needs them, and one
+// with a colon but no host.
 func checkCleanHost(hostPort string) (host, port string, err error) {
+	switch {
+	case !strings.HasPrefix(hostPort, "[") && strings.Count(hostPort, ":") > 1:
+		// more than one ":" outside brackets, as an IPv6
+		// address without them gives
+		return "", "", errTooManyColons
+	case hostPort == ":":
+		// a colon alone
+		return "", "", errMissingHost
+	default:
+		// url.Parse keeps the ":" of an empty port, as in
+		// "http://example.com:/x"
+		hostPort = strings.TrimSuffix(hostPort, ":")
+	}
 	addr, host, port, err := core.SplitAddrPortASCII(hostPort)
 	switch {
 	case err != nil:

@@ -238,6 +238,13 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https://[::1]:443/x", "https://[::1]/x"),
 		newCleanURLTestCase("IPv6 non-default port preserved",
 			"https://[::1]:8080/x", "https://[::1]:8080/x"),
+		// An empty port, whose ":" url.Parse keeps, is dropped.
+		newCleanURLTestCase("empty port dropped",
+			"http://example.com:/x", "http://example.com/x"),
+		newCleanURLTestCase("IPv6 empty port dropped",
+			"https://[::1]:/x", "https://[::1]/x"),
+		newCleanURLTestCase("protocol-relative empty port dropped",
+			"//example.com:/x", "//example.com/x"),
 		newCleanURLTestCase("IPv6 canonicalised",
 			"https://[2001:0DB8::0001]/x", "https://[2001:db8::1]/x"),
 		// An unspecified address is kept as given.
@@ -299,9 +306,24 @@ func cleanURLTestCases() []cleanURLTestCase {
 		// rejects a name whose last label is a number.
 		newCleanURLHostErrorTestCase("numeric last label rejected",
 			"name.1"),
-		// Error path: an authority with a port but no host.
+		// Error path: an authority with a colon but no host.
 		newCleanURLInputErrorTestCase("missing host rejected",
 			"https://:443/x"),
+		newCleanURLInputErrorTestCase("colon alone rejected",
+			"https://:/x"),
+		// Error path: an IPv6 address needs brackets in a URL
+		// authority; net/url reads the text after the last ":" as
+		// the port.
+		newCleanURLInputErrorTestCase("IPv6 without brackets rejected",
+			"https://::1/x"),
+		newCleanURLInputErrorTestCase("IPv6 without brackets and a port rejected",
+			"http://2001:db8::1:8080/x"),
+		newCleanURLInputErrorTestCase("IPv6 without brackets ending in colons rejected",
+			"https://fe80::/x"),
+		// Error path: more than one ":" outside brackets, as an
+		// empty port after another ":" gives.
+		newCleanURLInputErrorTestCase("two trailing colons rejected",
+			"https://example.com::/x"),
 		// Error path: url.Parse accepts the port but it's out of
 		// the 0-65535 range; SplitAddrPortASCII rejects.
 		newCleanURLHostErrorTestCase("port out of range",

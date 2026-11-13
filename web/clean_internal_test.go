@@ -149,8 +149,16 @@ func checkCleanHostTestCases() []checkCleanHostTestCase {
 			"192.0.2.1", "192.0.2.1", ""),
 		newCheckCleanHostTestCase("IPv6 bracketed",
 			"[2001:DB8::1]:443", "[2001:db8::1]", "443"),
+		newCheckCleanHostTestCase("empty port trimmed",
+			"example.com:", "example.com", ""),
+		newCheckCleanHostTestCase("IPv6 empty port trimmed",
+			"[::1]:", "[::1]", ""),
 		newCheckCleanHostErrTestCase("port alone",
 			":443", errMissingHost),
+		newCheckCleanHostErrTestCase("colon alone",
+			":", errMissingHost),
+		newCheckCleanHostErrTestCase("IPv6 without brackets",
+			"::1", errTooManyColons),
 	}
 }
 
