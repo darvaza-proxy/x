@@ -122,6 +122,9 @@ func redirectTestCases() []redirectTestCase {
 			"https://"+strings.Repeat("a", 64)+".example.com/x"),
 		// CleanURL refuses an authority with a port but no host.
 		newRedirectErrorTestCase("missing host", "https://:443/x"),
+		// CleanURL refuses an authority with an "@" but no host.
+		newRedirectErrorTestCase("userinfo without host",
+			"https://user@/x"),
 	}
 }
 

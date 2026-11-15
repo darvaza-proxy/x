@@ -67,8 +67,8 @@ Three helpers normalise URL paths and references:
   rather than signalling escape attempts. Returns a non-nil
   error when the input is not a valid URL, its host or port is
   invalid, or the authority holds more than one `:` outside
-  brackets, has a colon but no host or has port 0. `CleanURL`
-  changes how `s` is written, not where it points:
+  brackets, has a colon or an `@` but no host, or has port 0.
+  `CleanURL` changes how `s` is written, not where it points:
   `https://evil.com/foo` comes back as it is. When `s` comes
   from untrusted input, the caller must validate origin or
   scheme before calling.

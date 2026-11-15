@@ -311,6 +311,13 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https://:443/x"),
 		newCleanURLInputErrorTestCase("colon alone rejected",
 			"https://:/x"),
+		// Error path: an authority with an "@" but no host.
+		newCleanURLInputErrorTestCase("userinfo without host rejected",
+			"https://user@/x"),
+		newCleanURLInputErrorTestCase("ftp userinfo without host rejected",
+			"ftp://user@/x"),
+		newCleanURLInputErrorTestCase("protocol-relative @ without host rejected",
+			"//@/x"),
 		// Error path: an IPv6 address needs brackets in a URL
 		// authority; net/url reads the text after the last ":" as
 		// the port.

@@ -88,18 +88,24 @@ func Clean(path string) (string, bool) {
 // Returns a non-nil error when url.Parse rejects the input,
 // core.SplitAddrPortASCII rejects the host or port, or the
 // authority holds more than one ":" outside brackets, has a colon
-// but no host or has port 0.
+// or an "@" but no host, or has port 0.
 func CleanURL(s string) (string, error) {
 	u, err := url.Parse(s)
 	if err != nil {
 		return "", err
 	}
-	if u.Host != "" {
+	switch {
+	case u.Host != "":
 		host, err := doCleanHost(u)
 		if err != nil {
 			return "", err
 		}
 		u.Host = host
+	case u.User != nil:
+		// an "@" but no host
+		return "", addrErr(u.Redacted(), errMissingHost)
+	default:
+		// no authority, or an empty one
 	}
 	if u.Path == "" {
 		return u.String(), nil
