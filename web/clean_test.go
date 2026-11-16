@@ -218,6 +218,11 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https://[::1]:8080/x", "https://[::1]:8080/x"),
 		newCleanURLTestCase("IPv6 canonicalised",
 			"https://[2001:0DB8::0001]/x", "https://[2001:db8::1]/x"),
+		// An unspecified address is kept as given.
+		newCleanURLTestCase("unspecified IPv4 preserved",
+			"https://0.0.0.0/x", "https://0.0.0.0/x"),
+		newCleanURLTestCase("unspecified IPv6 preserved",
+			"https://[::]/x", "https://[::]/x"),
 		newCleanURLTestCase("protocol-relative host lowercased",
 			"//Example.COM/x", "//example.com/x"),
 		// IDN normalisation: punycode / raw Unicode / mixed-case
@@ -232,6 +237,10 @@ func cleanURLTestCases() []cleanURLTestCase {
 		newCleanURLTestCase("IDN raw Unicode converted to punycode",
 			"https://例子.example/x",
 			"https://xn--fsqu00a.example/x"),
+		// A host UTS 46 maps into an IP address comes back as that
+		// address.
+		newCleanURLTestCase("full-width IPv4",
+			"https://１２７．０．０．１/x", "https://127.0.0.1/x"),
 		// Userinfo round-trip: username:password should pass
 		// through untouched, host component still lowercased.
 		newCleanURLTestCase("userinfo preserved host lowercased",
@@ -261,17 +270,22 @@ func cleanURLTestCases() []cleanURLTestCase {
 		// Error path: url.Parse accepts but SplitHostPort rejects
 		// the host shape (leading dot). Same 500 signal.
 		newCleanURLErrorTestCase("host starts with dot", "//.com/x"),
+		// Error path: url.Parse accepts but SplitHostPort rejects
+		// a name whose last label is a number.
+		newCleanURLErrorTestCase("numeric last label rejected",
+			"https://name.1/x"),
 		// Error path: url.Parse accepts the port but it's out of
-		// the 1-65535 range; SplitHostPort rejects.
+		// the 0-65535 range; SplitHostPort rejects.
 		newCleanURLErrorTestCase("port out of range",
 			"https://example.com:99999/x"),
-		// Error path: a Unicode label long enough that its
-		// punycode A-label exceeds the 63-byte DNS limit
-		// idna.Display.ToASCII enforces but
-		// idna.Display.ToUnicode (used by core.SplitHostPort)
-		// tolerates.
-		newCleanURLErrorTestCase("label too long after punycode",
+		// Error path: a label over the 63-byte DNS limit, in
+		// Unicode as in punycode.
+		newCleanURLErrorTestCase("Unicode label too long",
 			"https://"+strings.Repeat("日", 100)+".example/x"),
+		// Error path: a label of 63 bytes in UTF-8 whose punycode
+		// A-label exceeds the limit.
+		newCleanURLErrorTestCase("label too long after punycode",
+			"https://日本語ドメイン名例子測試網站電腦資訊伺服器.example/x"),
 	}
 }
 
