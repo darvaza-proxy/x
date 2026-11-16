@@ -4,6 +4,7 @@ import (
 	"crypto/x509"
 	"net"
 	"net/url"
+	"strings"
 	"testing"
 
 	"darvaza.org/core"
@@ -189,6 +190,11 @@ func newSanitizeNameTestCaseRefused(name, input string) sanitizeNameTestCase {
 }
 
 func sanitizeNameTestCases() []sanitizeNameTestCase {
+	label63 := strings.Repeat("a", 63)
+	label64 := label63 + "a"
+	name253 := strings.Join(core.S(label63, label63, label63, label63[2:]), ".")
+	name254 := name253 + "a"
+
 	return core.S(
 		// DNS names are case-insensitive (RFC 6125): an uppercase query
 		// folds to the lower-cased form Names stores under.
@@ -198,17 +204,49 @@ func sanitizeNameTestCases() []sanitizeNameTestCase {
 			"www.example.com"),
 		newSanitizeNameTestCase("mixed case with port", "Mixed.Case.ORG:443",
 			"mixed.case.org"),
+		// A label holds up to 63 octets, and a name up to 253.
+		newSanitizeNameTestCase("63-octet label", label63, label63),
+		newSanitizeNameTestCase("253-octet name", name253, name253),
+		newSanitizeNameTestCaseRefused("64-octet label", label64),
+		newSanitizeNameTestCaseRefused("254-octet name", name254),
+		// A name whose last label is a number is refused.
+		newSanitizeNameTestCaseRefused("numeric name", "1234"),
+		newSanitizeNameTestCaseRefused("numeric last label", "example.123"),
 		newSanitizeNameTestCase("IPv4", "1.2.3.4", "1.2.3.4"),
+		// A host UTS 46 maps into an IP address comes back as that address.
+		newSanitizeNameTestCase("full-width IPv4", "１２７．０．０．１",
+			"127.0.0.1"),
 		newSanitizeNameTestCase("IPv6 with port", "[2001:DB8::1]:443",
 			"2001:db8::1"),
-		// An IP scope zone is stripped on the IP branch by WithZone(""),
-		// never by removeZone.
+		newSanitizeNameTestCase("IPv6 without brackets", "2001:DB8::1",
+			"2001:db8::1"),
+		newSanitizeNameTestCase("bracketed IPv6", "[::1]", "::1"),
+		// Brackets come off a name as well as an address.
+		newSanitizeNameTestCase("bracketed name", "[Example.COM]:443",
+			"example.com"),
+		// An IPv4-mapped address comes back as the IPv4 one, without its
+		// zone.
+		newSanitizeNameTestCase("IPv4-mapped IPv6 zone",
+			"[::ffff:192.0.2.1%eth0]:443", "192.0.2.1"),
+		// An IP scope zone is stripped on the IP branch by WithZone("").
 		newSanitizeNameTestCase("IPv6 zone", "[fe80::1%eth0]:443",
 			"fe80::1"),
-		// A '%' can only survive nameRE inside a non-final label, and idna's
-		// STD3 rules then reject it, so SplitHostPort fails before
-		// doSanitizeName: the removeZone name-branch is never reached.
+		// SplitHostPort refuses a name holding '%', so a name carries no
+		// zone to strip.
 		newSanitizeNameTestCaseRefused("percent in host", "foo%bar.example"),
+		// A port alone names no host.
+		newSanitizeNameTestCaseRefused("port only", ":443"),
+		// A port is a decimal number up to 65535.
+		newSanitizeNameTestCaseRefused("port 65536", "example.com:65536"),
+		newSanitizeNameTestCaseRefused("word port", "example.com:http"),
+		// A ':' is followed by a port.
+		newSanitizeNameTestCaseRefused("missing port", "example.com:"),
+		newSanitizeNameTestCaseRefused("bracketed missing port", "[::1]:"),
+		// Brackets close, hold a host, and are followed by nothing or a
+		// ':' and a port.
+		newSanitizeNameTestCaseRefused("unclosed bracket", "[::1"),
+		newSanitizeNameTestCaseRefused("empty brackets and port", "[]:443"),
+		newSanitizeNameTestCaseRefused("character after bracket", "[::1]x"),
 		newSanitizeNameTestCaseRefused("empty", ""),
 	)
 }
