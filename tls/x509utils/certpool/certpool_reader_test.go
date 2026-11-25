@@ -22,7 +22,8 @@ func mkWildcardLeaf(t *testing.T, wildcard string) testCert {
 
 // getTestCase exercises Get's name resolution against a shared pool: exact
 // names, wildcard suffixes and IP SANs resolve to their certificate; a bad
-// name and an absent name surface their errors.
+// name, an absent name and an IP address under a pattern surface their
+// errors.
 type getTestCase struct {
 	pool    *certpool.CertPool
 	want    *x509.Certificate
@@ -71,20 +72,26 @@ func getTestCases(t *testing.T) []getTestCase {
 	exact := mkTestLeaf(t, "exact.example.com", nil)
 	wild := mkWildcardLeaf(t, "*.wild.example.com")
 	ipLeaf := mkIPLeaf(t, "203.0.113.7")
+	ipWild := mkWildcardLeaf(t, "*.51.100.7")
 
 	pool := certpool.New()
 	core.AssertMustTrue(t, pool.AddCert(exact.cert), "add exact")
 	core.AssertMustTrue(t, pool.AddCert(wild.cert), "add wildcard")
 	core.AssertMustTrue(t, pool.AddCert(ipLeaf.cert), "add IP")
+	core.AssertMustTrue(t, pool.AddCert(ipWild.cert), "add numeric wildcard")
 
 	return core.S(
 		newGetTestCase("exact name", pool, "exact.example.com", exact.cert),
 		newGetTestCase("wildcard suffix", pool, "host.wild.example.com",
 			wild.cert),
 		newGetTestCase("IP address", pool, "203.0.113.7", ipLeaf.cert),
+		// An IP address matches no pattern.
+		newGetTestCaseError("IP address under a pattern", pool, "198.51.100.7",
+			core.ErrNotExists),
 		newGetTestCaseError("absent name", pool, "absent.example.com",
 			core.ErrNotExists),
 		newGetTestCaseError("bad name", pool, "", core.ErrInvalid),
+		newGetTestCaseError("port only", pool, ":443", core.ErrInvalid),
 	)
 }
 

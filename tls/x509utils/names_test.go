@@ -14,6 +14,7 @@ import (
 
 var (
 	_ core.TestCase = nameAsIPTestCase{}
+	_ core.TestCase = nameAsKeyTestCase{}
 	_ core.TestCase = nameAsSuffixTestCase{}
 	_ core.TestCase = namesIPTestCase{}
 	_ core.TestCase = namesTestCase{}
@@ -74,6 +75,75 @@ func nameAsIPTestCases() []nameAsIPTestCase {
 
 func TestNameAsIP(t *testing.T) {
 	core.RunTestCases(t, nameAsIPTestCases())
+}
+
+// nameAsKeyTestCase exercises NameAsKey: the port is stripped, a name comes
+// back case-folded, an IP address normalised and in brackets, and an empty
+// or invalid host, or an invalid port, is refused.
+type nameAsKeyTestCase struct {
+	input    string
+	expected string
+	name     string
+}
+
+func (tc nameAsKeyTestCase) Name() string { return tc.name }
+
+// wantRefused tells whether the row expects NameAsKey to refuse its input.
+// Acceptance and a non-empty result are inseparable, so a row with an
+// empty expected expects a refusal.
+func (tc nameAsKeyTestCase) wantRefused() bool {
+	return tc.expected == ""
+}
+
+func (tc nameAsKeyTestCase) Test(t *testing.T) {
+	got, ok := x509utils.NameAsKey(tc.input)
+	core.AssertEqual(t, tc.expected, got, "key")
+	core.AssertEqual(t, !tc.wantRefused(), ok, "ok")
+}
+
+func newNameAsKeyTestCase(name, input, expected string) nameAsKeyTestCase {
+	return nameAsKeyTestCase{
+		input:    input,
+		expected: mustNotZero(expected, "nameAsKeyTestCase: every accepted row must state the key it gives"),
+		name:     name,
+	}
+}
+
+func newNameAsKeyTestCaseRefused(name, input string) nameAsKeyTestCase {
+	return nameAsKeyTestCase{
+		input:    input,
+		expected: "",
+		name:     name,
+	}
+}
+
+func nameAsKeyTestCases() []nameAsKeyTestCase {
+	return core.S(
+		newNameAsKeyTestCase("name with port", "Mixed.Case.ORG:443",
+			"mixed.case.org"),
+		newNameAsKeyTestCase("bracketed name", "[Example.COM]:443",
+			"example.com"),
+		// An IP address comes back in brackets, the form Names stores.
+		newNameAsKeyTestCase("IPv4", "1.2.3.4", "[1.2.3.4]"),
+		newNameAsKeyTestCase("IPv4 with port", "203.0.113.7:443",
+			"[203.0.113.7]"),
+		newNameAsKeyTestCase("IPv6 with port", "[2001:DB8::1]:443",
+			"[2001:db8::1]"),
+		newNameAsKeyTestCase("IPv6 without brackets", "2001:DB8::1",
+			"[2001:db8::1]"),
+		newNameAsKeyTestCase("IPv4-mapped IPv6", "[::ffff:1.2.3.4]:443",
+			"[1.2.3.4]"),
+		newNameAsKeyTestCase("IPv6 zone", "[fe80::1%eth0]:443",
+			"[fe80::1]"),
+		newNameAsKeyTestCaseRefused("invalid host", "foo%bar.example"),
+		newNameAsKeyTestCaseRefused("port only", ":443"),
+		newNameAsKeyTestCaseRefused("port 65536", "example.com:65536"),
+		newNameAsKeyTestCaseRefused("empty", ""),
+	)
+}
+
+func TestNameAsKey(t *testing.T) {
+	core.RunTestCases(t, nameAsKeyTestCases())
 }
 
 // nameAsSuffixTestCase exercises NameAsSuffix: the name is reduced to the

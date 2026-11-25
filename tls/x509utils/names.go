@@ -50,42 +50,78 @@ func appendIPAddresses(names []string, addrs []net.IP) []string {
 		// which yield a valid address; Unmap drops any 4-in-6 mapping so the
 		// stored key matches the form the lookup paths produce.
 		if addr, ok := netip.AddrFromSlice(ip); ok {
-			name := fmt.Sprintf("[%s]", addr.Unmap())
-			names = append(names, name)
+			names = append(names, bracketAddr(addr.Unmap()))
 		}
 	}
 	return names
 }
 
-// Hostname returns a sanitised hostname for a parsed URL
+// Hostname sanitises the host of a parsed URL, returning the name, or the
+// IP address without brackets.
 func Hostname(u *url.URL) (string, bool) {
 	return SanitizeName(u.Host)
 }
 
-// SanitizeName takes a Hostname and returns the name (or address)
-// we will use for matching certificates
+// SanitizeName validates a host name, removing its port and brackets if
+// present, and returns the name, or the IP address without brackets.
+// Certificates are looked up by the key NameAsKey gives.
 func SanitizeName(name string) (string, bool) {
-	if name != "" {
-		// validate and remove port and brackets if present
-		if host, _, err := core.SplitHostPort(name); err == nil {
-			return doSanitizeName(host)
-		}
+	host, addr, ok := doSanitizeName(name)
+	switch {
+	case !ok:
+		return "", false
+	case addr.IsValid():
+		// an IP address, without brackets
+		return addr.String(), true
+	default:
+		// a name
+		return host, true
 	}
-	return "", false
 }
 
-func doSanitizeName(name string) (string, bool) {
-	if addr, err := sanitizeAddr(name); err == nil {
-		name = addr.String()
+// NameAsKey takes a host name and returns the key certificates are
+// looked up by: the sanitised name, or the IP address in brackets, the
+// form Names gives an IP address.
+func NameAsKey(name string) (string, bool) {
+	host, addr, ok := doSanitizeName(name)
+	switch {
+	case !ok:
+		return "", false
+	case addr.IsValid():
+		// an IP address, in brackets
+		return bracketAddr(addr), true
+	default:
+		// a name
+		return host, true
 	}
-	// A non-IP name arrives already validated by SplitHostPort, which
-	// refuses a name holding '%', so it carries no scope zone to strip.
-	return name, len(name) > 0
+}
+
+// doSanitizeName validates a host name, removing its port and brackets
+// if present, and returns either the name or, when it holds an IP
+// address, that address with any 4-in-6 mapping and scope zone dropped.
+func doSanitizeName(name string) (string, netip.Addr, bool) {
+	if name == "" {
+		return "", netip.Addr{}, false
+	}
+
+	host, _, err := core.SplitHostPort(name)
+	switch {
+	case err != nil, host == "":
+		// invalid, or a port alone
+		return "", netip.Addr{}, false
+	default:
+		if addr, err := sanitizeAddr(host); err == nil {
+			return "", addr, true
+		}
+		// SplitHostPort refuses a name holding '%', so a name carries no
+		// scope zone to strip.
+		return host, netip.Addr{}, true
+	}
 }
 
 // sanitizeAddr parses an IP address and canonicalises it into the single form
 // the certificate name keys use — dropping any 4-in-6 mapping and scope zone —
-// so the storage (Names) and lookup (SanitizeName/NameAsIP) paths agree.
+// so the keys Names stores and those the lookups build agree.
 func sanitizeAddr(name string) (netip.Addr, error) {
 	addr, err := core.ParseAddr(name)
 	if err != nil {
@@ -94,16 +130,24 @@ func sanitizeAddr(name string) (netip.Addr, error) {
 	return addr.Unmap().WithZone(""), nil
 }
 
-// NameAsIP prepares a sanitised IP address name for matching certificates
+// bracketAddr formats an IP address in brackets, the form an IP address
+// takes as a certificate name key.
+func bracketAddr(addr netip.Addr) string {
+	return fmt.Sprintf("[%s]", addr)
+}
+
+// NameAsIP takes an IP address and returns it in brackets, the key
+// certificates are looked up by. A name is refused.
 func NameAsIP(name string) (string, bool) {
 	if addr, err := sanitizeAddr(name); err == nil {
-		return fmt.Sprintf("[%s]", addr), true
+		return bracketAddr(addr), true
 	}
 	return "", false
 }
 
-// NameAsSuffix prepares a sanitised hostname for matching
-// certificate patterns
+// NameAsSuffix takes a sanitised host name and returns the key a
+// certificate pattern matching it is stored under: the name from its
+// first dot on, the dot included.
 func NameAsSuffix(name string) (string, bool) {
 	if idx := strings.IndexRune(name, '.'); idx > 0 {
 		name = name[idx:]

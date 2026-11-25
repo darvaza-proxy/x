@@ -13,8 +13,11 @@ import (
 
 var (
 	_ core.TestCase = deleteCertErrorTestCase{}
+	_ core.TestCase = deleteCertNameTestCase{}
 	_ core.TestCase = deleteErrorTestCase{}
+	_ core.TestCase = putCertNameTestCase{}
 	_ core.TestCase = putErrorTestCase{}
+	_ core.TestCase = putUnnamedTestCase{}
 )
 
 // keyPEM marshals a leaf's private key as a PKCS8 "PRIVATE KEY" block, so
@@ -26,8 +29,8 @@ func keyPEM(t *testing.T, tc testCert) []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 }
 
-// TestPutStoresAndAliases confirms Put stores a certificate under a sanitised
-// name and that a second Put adds a further alias reachable by Get.
+// TestPutStoresAndAliases confirms Put stores a certificate, and that a
+// second Put adds an alias Get reaches.
 func TestPutStoresAndAliases(t *testing.T) {
 	leaf := mkTestLeaf(t, "put.example.com", nil)
 	pool := certpool.New()
@@ -44,8 +47,8 @@ func TestPutStoresAndAliases(t *testing.T) {
 	core.AssertTrue(t, got.Equal(leaf.cert), "same cert by alias")
 }
 
-// TestPutDuplicateReportsExists confirms re-putting the same name for the same
-// certificate is a no-op reported as ErrExists.
+// TestPutDuplicateReportsExists confirms putting a certificate again under
+// the same name reports ErrExists.
 func TestPutDuplicateReportsExists(t *testing.T) {
 	leaf := mkTestLeaf(t, "dup.example.com", nil)
 	pool := certpool.New()
@@ -55,6 +58,119 @@ func TestPutDuplicateReportsExists(t *testing.T) {
 		"put")
 	err := pool.Put(ctx, "dup.example.com", leaf.cert)
 	core.AssertErrorIs(t, err, core.ErrExists, "duplicate")
+}
+
+// putCertNameTestCase confirms Put under a name the certificate carries,
+// once AddCert has stored it, reports ErrExists. An IP address meets the
+// bracketed form it is stored under.
+type putCertNameTestCase struct {
+	mk       func(*testing.T, string) testCert
+	caseName string
+	host     string
+	name     string
+}
+
+func (tc putCertNameTestCase) Name() string { return tc.caseName }
+
+func (tc putCertNameTestCase) Test(t *testing.T) {
+	leaf := tc.mk(t, tc.host)
+	pool := certpool.New()
+	core.AssertMustTrue(t, pool.AddCert(leaf.cert), "add")
+
+	err := pool.Put(context.Background(), tc.name, leaf.cert)
+	core.AssertErrorIs(t, err, core.ErrExists, "duplicate")
+}
+
+func newPutCertNameTestCase(caseName, host, name string) putCertNameTestCase {
+	return putCertNameTestCase{
+		mk:       mkDNSLeaf,
+		caseName: caseName,
+		host:     host,
+		name:     name,
+	}
+}
+
+func newPutCertNameTestCaseIP(caseName, ip, name string) putCertNameTestCase {
+	return putCertNameTestCase{
+		mk:       mkIPLeaf,
+		caseName: caseName,
+		host:     ip,
+		name:     name,
+	}
+}
+
+func putCertNameTestCases() []putCertNameTestCase {
+	return core.S(
+		newPutCertNameTestCase("DNS name", "put.example.com",
+			"put.example.com"),
+		newPutCertNameTestCaseIP("IPv4 address", "203.0.113.7",
+			"203.0.113.7"),
+		newPutCertNameTestCaseIP("IPv6 address with port", "2001:db8::1",
+			"[2001:DB8::1]:443"),
+	)
+}
+
+func TestPutCertNameReportsExists(t *testing.T) {
+	core.RunTestCases(t, putCertNameTestCases())
+}
+
+// putUnnamedTestCase confirms Put with no alias stores a certificate, one
+// carrying no name included, and reports ErrExists for a certificate
+// already held.
+type putUnnamedTestCase struct {
+	cert     *x509.Certificate
+	caseName string
+	held     bool
+}
+
+func (tc putUnnamedTestCase) Name() string { return tc.caseName }
+
+func (tc putUnnamedTestCase) Test(t *testing.T) {
+	pool := certpool.New()
+	if tc.held {
+		core.AssertMustTrue(t, pool.AddCert(tc.cert), "add")
+	}
+
+	err := pool.Put(context.Background(), "", tc.cert)
+	if tc.held {
+		core.AssertErrorIs(t, err, core.ErrExists, "duplicate")
+	} else {
+		core.AssertNoError(t, err, "put")
+	}
+	core.AssertEqual(t, 1, pool.Count(), "stored")
+}
+
+func newPutUnnamedTestCase(caseName string,
+	cert *x509.Certificate) putUnnamedTestCase {
+	return putUnnamedTestCase{
+		cert:     cert,
+		caseName: caseName,
+		held:     false,
+	}
+}
+
+func newPutUnnamedTestCaseHeld(caseName string,
+	cert *x509.Certificate) putUnnamedTestCase {
+	return putUnnamedTestCase{
+		cert:     cert,
+		caseName: caseName,
+		held:     true,
+	}
+}
+
+func putUnnamedTestCases(t *testing.T) []putUnnamedTestCase {
+	leaf := mkDNSLeaf(t, "unnamed.example.com")
+	ca := mkTestCA(t, "Unnamed Root", nil)
+
+	return core.S(
+		newPutUnnamedTestCase("DNS name", leaf.cert),
+		newPutUnnamedTestCase("no name", ca.cert),
+		newPutUnnamedTestCaseHeld("held", leaf.cert),
+	)
+}
+
+func TestPutUnnamed(t *testing.T) {
+	core.RunTestCases(t, putUnnamedTestCases(t))
 }
 
 // putErrorTestCase exercises Put's rejection arms: a bad name, an invalid
@@ -78,8 +194,10 @@ func (tc putErrorTestCase) Test(t *testing.T) {
 		ctx, cancel = context.WithCancel(ctx)
 		cancel()
 	}
+	before := tc.pool.Count()
 	core.AssertErrorIs(t, tc.pool.Put(ctx, tc.name, tc.cert), tc.wantErr,
 		"error")
+	core.AssertEqual(t, before, tc.pool.Count(), "stored")
 }
 
 //revive:disable-next-line:argument-limit
@@ -101,7 +219,10 @@ func putErrorTestCases(t *testing.T) []putErrorTestCase {
 	pool := certpool.New()
 
 	return core.S(
-		newPutErrorTestCase("bad name", pool, "", cert, false, core.ErrInvalid),
+		newPutErrorTestCase("bad name", pool, "foo%bar.example", cert, false,
+			core.ErrInvalid),
+		newPutErrorTestCase("port only", pool, ":443", cert, false,
+			core.ErrInvalid),
 		newPutErrorTestCase("invalid cert", pool, "ok.example.com", nil, false,
 			core.ErrInvalid),
 		newPutErrorTestCase("nil receiver", nil, "ok.example.com", cert, false,
@@ -128,6 +249,84 @@ func TestDeleteRemovesByName(t *testing.T) {
 
 	_, err := pool.Get(ctx, "del.example.com")
 	core.AssertErrorIs(t, err, core.ErrNotExists, "gone")
+}
+
+// deleteCertNameTestCase confirms Delete removes a certificate AddCert
+// stored, by a name the certificate carries, after which Get misses. An
+// IP address meets the bracketed form it is stored under.
+type deleteCertNameTestCase struct {
+	mk       func(*testing.T, string) testCert
+	caseName string
+	host     string
+	name     string
+}
+
+func (tc deleteCertNameTestCase) Name() string { return tc.caseName }
+
+func (tc deleteCertNameTestCase) Test(t *testing.T) {
+	leaf := tc.mk(t, tc.host)
+	pool := certpool.New()
+	ctx := context.Background()
+	core.AssertMustTrue(t, pool.AddCert(leaf.cert), "add")
+
+	core.AssertMustNoError(t, pool.Delete(ctx, tc.name), "delete")
+
+	_, err := pool.Get(ctx, tc.host)
+	core.AssertErrorIs(t, err, core.ErrNotExists, "gone")
+}
+
+func newDeleteCertNameTestCase(caseName, host,
+	name string) deleteCertNameTestCase {
+	return deleteCertNameTestCase{
+		mk:       mkDNSLeaf,
+		caseName: caseName,
+		host:     host,
+		name:     name,
+	}
+}
+
+func newDeleteCertNameTestCaseIP(caseName, ip,
+	name string) deleteCertNameTestCase {
+	return deleteCertNameTestCase{
+		mk:       mkIPLeaf,
+		caseName: caseName,
+		host:     ip,
+		name:     name,
+	}
+}
+
+func deleteCertNameTestCases() []deleteCertNameTestCase {
+	return core.S(
+		newDeleteCertNameTestCase("DNS name", "del.example.com",
+			"del.example.com"),
+		newDeleteCertNameTestCaseIP("IPv4 address", "203.0.113.7",
+			"203.0.113.7"),
+		newDeleteCertNameTestCaseIP("IPv6 address with port", "2001:db8::1",
+			"[2001:DB8::1]:443"),
+	)
+}
+
+func TestDeleteRemovesByCertName(t *testing.T) {
+	core.RunTestCases(t, deleteCertNameTestCases())
+}
+
+// TestDeleteByAddressRemovesEveryHolder confirms Delete by an IP address
+// removes every certificate holding it, whether the certificate carries
+// the address or Put named it by the address.
+func TestDeleteByAddressRemovesEveryHolder(t *testing.T) {
+	const addr = "203.0.113.7"
+
+	added := mkIPLeaf(t, addr)
+	named := mkDNSLeaf(t, "named.example.com")
+	pool := certpool.New()
+	ctx := context.Background()
+
+	core.AssertMustTrue(t, pool.AddCert(added.cert), "add")
+	core.AssertMustNoError(t, pool.Put(ctx, addr, named.cert), "put")
+	core.AssertMustEqual(t, 2, pool.Count(), "stored")
+
+	core.AssertMustNoError(t, pool.Delete(ctx, addr), "delete")
+	core.AssertEqual(t, 0, pool.Count(), "left")
 }
 
 // deleteErrorTestCase exercises Delete's rejection arms: a bad name, a nil
@@ -168,6 +367,8 @@ func deleteErrorTestCases() []deleteErrorTestCase {
 
 	return core.S(
 		newDeleteErrorTestCase("bad name", pool, "", false, core.ErrInvalid),
+		newDeleteErrorTestCase("port only", pool, ":443", false,
+			core.ErrInvalid),
 		newDeleteErrorTestCase("nil receiver", nil, "ok.example.com", false,
 			core.ErrNilReceiver),
 		newDeleteErrorTestCase("cancelled", pool, "ok.example.com", true,

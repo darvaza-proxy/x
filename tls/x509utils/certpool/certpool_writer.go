@@ -17,8 +17,9 @@ var (
 	_ x509utils.CertPoolWriter = (*CertPool)(nil)
 )
 
-// Put inserts a certificate into the store, optionally including a reference name.
-// The name will be appended to those included in the certificate.
+// Put inserts a certificate into the store under the names it carries,
+// and under name as well, an optional alias. It reports ErrExists when
+// the certificate is already held and name adds no alias.
 func (s *CertPool) Put(ctx context.Context, name string, cert *x509.Certificate) error {
 	name, err := s.checkPut(ctx, name, cert)
 	if err != nil {
@@ -32,12 +33,17 @@ func (s *CertPool) Put(ctx context.Context, name string, cert *x509.Certificate)
 }
 
 func (s *CertPool) checkPut(ctx context.Context, name string, cert *x509.Certificate) (string, error) {
-	sn, ok := x509utils.SanitizeName(name)
+	sn, ok := "", true
+	if name != "" {
+		// an optional alias
+		sn, ok = x509utils.NameAsKey(name)
+	}
+
 	switch {
 	case !ok:
-		return "", core.Wrapf(core.ErrInvalid, "%s: %q", "name", name)
+		return "", core.Wrapf(core.ErrInvalid, "name: %q", name)
 	case !validCert(cert):
-		return "", core.Wrap(core.ErrInvalid, "cert")
+		return "", core.Wrap(core.ErrInvalid, "certificate")
 	case s == nil:
 		return "", core.ErrNilReceiver
 	default:
@@ -45,7 +51,7 @@ func (s *CertPool) checkPut(ctx context.Context, name string, cert *x509.Certifi
 	}
 }
 
-// Delete remove from the store all certificates associated to the given name
+// Delete removes from the store every certificate associated with the name.
 func (s *CertPool) Delete(ctx context.Context, name string) error {
 	sn, err := s.checkDelete(ctx, name)
 	if err != nil {
@@ -68,10 +74,10 @@ func (s *CertPool) Delete(ctx context.Context, name string) error {
 }
 
 func (s *CertPool) checkDelete(ctx context.Context, name string) (string, error) {
-	sn, ok := x509utils.SanitizeName(name)
+	sn, ok := x509utils.NameAsKey(name)
 	switch {
 	case !ok:
-		return "", core.Wrapf(core.ErrInvalid, "%s: %q", "name", name)
+		return "", core.Wrapf(core.ErrInvalid, "name: %q", name)
 	case s == nil:
 		return "", core.ErrNilReceiver
 	default:
@@ -82,7 +88,7 @@ func (s *CertPool) checkDelete(ctx context.Context, name string) (string, error)
 // DeleteCert removes a certificate, by raw DER hash, from the store.
 func (s *CertPool) DeleteCert(ctx context.Context, cert *x509.Certificate) error {
 	if !validCert(cert) {
-		return core.Wrap(core.ErrInvalid, "cert")
+		return core.Wrap(core.ErrInvalid, "certificate")
 	} else if s == nil {
 		return core.ErrNilReceiver
 	} else if err := ctx.Err(); err != nil {

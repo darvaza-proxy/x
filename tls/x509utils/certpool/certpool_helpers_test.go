@@ -24,6 +24,12 @@ func mkIPLeaf(t *testing.T, ip string) testCert {
 	return signAndParse(t, tmpl, nil)
 }
 
+// mkDNSLeaf builds a self-signed leaf whose only SAN is a DNS name.
+func mkDNSLeaf(t *testing.T, name string) testCert {
+	t.Helper()
+	return mkTestLeaf(t, name, nil)
+}
+
 // mkPopulatedPool builds a pool holding a root CA and two leaves it signed,
 // returning the pool and the certificates it contains in insertion order.
 func mkPopulatedPool(t *testing.T) (*certpool.CertPool, []*x509.Certificate) {
