@@ -241,7 +241,7 @@ func holdLockAndWait(filename string, lockReadyErr chan error, unlockDone chan s
 	_ = fssyscall.UnlockEx(handle)
 }
 
-func attemptTryLock(filename string, lockReadyErr chan error, tryLockDone chan error) {
+func attemptTryLock(filename string, lockReadyErr, tryLockDone chan error) {
 	// Wait for lock holder to signal success or failure
 	lockErr := <-lockReadyErr
 	if lockErr != nil {

@@ -60,7 +60,7 @@ func newSplitCHITestCase(name, serverName string, conn net.Conn,
 	}
 }
 
-func tcpAddr(ip string, zone string) *net.TCPAddr {
+func tcpAddr(ip, zone string) *net.TCPAddr {
 	return &net.TCPAddr{IP: net.ParseIP(ip), Zone: zone, Port: 443}
 }
 

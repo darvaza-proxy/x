@@ -708,7 +708,7 @@ func TestCountSignal(t *testing.T) {
 // transition closes allNotified.
 //
 //revive:disable-next-line:argument-limit
-func broadcastWaiter(c *cond.Count, bit uint32, allMask uint32,
+func broadcastWaiter(c *cond.Count, bit, allMask uint32,
 	notified *atomic.Uint32, ready chan<- struct{},
 	allNotified chan struct{}) {
 	ready <- struct{}{}

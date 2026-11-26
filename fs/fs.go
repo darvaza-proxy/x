@@ -59,7 +59,7 @@ type MkdirAllFS interface {
 // of the directory it created.
 type MkdirTempFS interface {
 	FS
-	MkdirTemp(dir string, pattern string) (string, error)
+	MkdirTemp(dir, pattern string) (string, error)
 }
 
 // OpenFileFS is the interface implemented by a file system that

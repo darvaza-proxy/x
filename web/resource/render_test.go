@@ -32,7 +32,7 @@ func TestRendererFunc(t *testing.T) {
 // TestRendererFuncSignature ensures the RendererFunc signature is correct
 func TestRendererFuncSignature(t *testing.T) {
 	// This test ensures the RendererFunc type has the correct signature
-	fn := func(rw http.ResponseWriter, _ *http.Request, code int, data int) error {
+	fn := func(rw http.ResponseWriter, _ *http.Request, code, data int) error {
 		core.AssertTrue(t, code >= 100 && code < 600, "valid status code %d", code)
 		core.AssertTrue(t, data >= 0, "valid data parameter %d", data)
 		rw.WriteHeader(code)
