@@ -81,11 +81,9 @@ func newOpenTestCase(name, filename string, mode int, perm fs.FileMode, wantErr 
 
 func TestHandleClose(t *testing.T) {
 	// Create a temporary file to get a valid handle
-	tempFile, err := os.CreateTemp("", "syscall_test_*.tmp")
-	core.AssertNoError(t, err, "create temp file")
+	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_test_*.tmp"))
 	defer func() {
 		_ = tempFile.Close()
-		_ = os.Remove(tempFile.Name())
 	}()
 
 	validHandle := fssyscall.Handle(tempFile.Fd())
@@ -100,13 +98,9 @@ func TestHandleClose(t *testing.T) {
 
 func TestOpen(t *testing.T) {
 	// Create a temporary file for testing
-	tempFile, err := os.CreateTemp("", "syscall_open_test_*.tmp")
-	core.AssertNoError(t, err, "create temp file")
+	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_open_test_*.tmp"))
 	tempFileName := tempFile.Name()
 	_ = tempFile.Close()
-	defer func() {
-		_ = os.Remove(tempFileName)
-	}()
 
 	testCases := []openTestCase{
 		newOpenTestCase("open existing file", tempFileName, os.O_RDONLY, 0644, false),
@@ -128,11 +122,9 @@ func runTestIsZeroTrue(t *testing.T) {
 
 func runTestIsZeroFalse(t *testing.T) {
 	// Create a temporary file to get a valid handle
-	tempFile, err := os.CreateTemp("", "syscall_is_zero_test_*.tmp")
-	core.AssertNoError(t, err, "create temp file")
+	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_is_zero_test_*.tmp"))
 	defer func() {
 		_ = tempFile.Close()
-		_ = os.Remove(tempFile.Name())
 	}()
 
 	handle := fssyscall.Handle(tempFile.Fd())
@@ -147,17 +139,15 @@ func TestHandleLocking(t *testing.T) {
 
 func runTestHandleLockSequence(t *testing.T) {
 	// Create a temporary file to get a valid handle
-	tempFile, err := os.CreateTemp("", "syscall_lock_test_*.tmp")
-	core.AssertNoError(t, err, "create temp file")
+	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_lock_test_*.tmp"))
 	defer func() {
 		_ = tempFile.Close()
-		_ = os.Remove(tempFile.Name())
 	}()
 
 	handle := fssyscall.Handle(tempFile.Fd())
 
 	// Lock the handle
-	err = fssyscall.LockEx(handle)
+	err := fssyscall.LockEx(handle)
 	core.AssertNoError(t, err, "lock handle")
 
 	// Unlock the handle
@@ -167,17 +157,15 @@ func runTestHandleLockSequence(t *testing.T) {
 
 func runTestHandleTryLock(t *testing.T) {
 	// Create a temporary file to get a valid handle
-	tempFile, err := os.CreateTemp("", "syscall_trylock_test_*.tmp")
-	core.AssertNoError(t, err, "create temp file")
+	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_trylock_test_*.tmp"))
 	defer func() {
 		_ = tempFile.Close()
-		_ = os.Remove(tempFile.Name())
 	}()
 
 	handle := fssyscall.Handle(tempFile.Fd())
 
 	// Try lock should succeed on unlocked handle
-	err = fssyscall.TryLockEx(handle)
+	err := fssyscall.TryLockEx(handle)
 	core.AssertNoError(t, err, "try lock unlocked handle")
 
 	// Clean up by unlocking
@@ -191,11 +179,9 @@ func TestConcurrentLocking(t *testing.T) {
 
 func runTestConcurrentTryLock(t *testing.T) {
 	// Create a temporary file for shared access
-	tempFile, err := os.CreateTemp("", "syscall_concurrent_test_*.tmp")
-	core.AssertNoError(t, err, "create temp file")
+	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_concurrent_test_*.tmp"))
 	defer func() {
 		_ = tempFile.Close()
-		_ = os.Remove(tempFile.Name())
 	}()
 
 	tryLockErr := runConcurrentLockTest(tempFile.Name())
