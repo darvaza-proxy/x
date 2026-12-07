@@ -25,8 +25,6 @@ func (tc cleanTestCase) Name() string {
 }
 
 func (tc cleanTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	s, ok := web.Clean(tc.path)
 	core.AssertEqual(t, tc.out, s, "cleaned")
 	core.AssertEqual(t, tc.ok, ok, "ok")
@@ -103,7 +101,7 @@ func cleanTestCases() []cleanTestCase {
 			"/a\nb", "/a\nb", true),
 		newCleanTestCase("null byte passes through",
 			"/a\x00b", "/a\x00b", true),
-		newCleanTestCase("url-encoded dotdot not decoded",
+		newCleanTestCase("URL-encoded dotdot not decoded",
 			"/%2e%2e/evil.com", "/%2e%2e/evil.com", true),
 		newCleanTestCase("full URL input mangled",
 			"http://evil.com/foo", "http:/evil.com/foo", true),
@@ -128,8 +126,6 @@ func (tc cleanURLTestCase) Name() string {
 }
 
 func (tc cleanURLTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	s, err := web.CleanURL(tc.in)
 	core.AssertEqual(t, tc.out, s, "cleaned")
 	if tc.wantErr {
@@ -243,10 +239,17 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https://user:pass@example.com/x"),
 		// Empty input: url.Parse accepts, no host/path work to do.
 		newCleanURLTestCase("empty input", "", ""),
-		// Unknown scheme: defaultPortFor returns "" so the port
-		// is preserved verbatim.
+		// A scheme with no known default port keeps its port.
 		newCleanURLTestCase("unknown scheme port preserved",
-			"ftp://example.com:21/x", "ftp://example.com:21/x"),
+			"unknown://example.com:1234/x", "unknown://example.com:1234/x"),
+		// A scheme's default port is kept under another scheme, or
+		// with no scheme.
+		newCleanURLTestCase("https default port under http preserved",
+			"http://example.com:443/x", "http://example.com:443/x"),
+		newCleanURLTestCase("http default port under https preserved",
+			"https://example.com:80/x", "https://example.com:80/x"),
+		newCleanURLTestCase("protocol-relative default port preserved",
+			"//example.com:80/x", "//example.com:80/x"),
 		// Error path: url.Parse rejects the input — signals a
 		// server-side bug, caller routes to 500.
 		newCleanURLErrorTestCase("invalid percent escape", "%ZZ"),

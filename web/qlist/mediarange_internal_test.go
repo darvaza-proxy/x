@@ -1,34 +1,32 @@
 package qlist
 
 import (
-	"runtime"
 	"testing"
 )
 
 //revive:disable-next-line:argument-limit
-func parsedEqual(test *testing.T, mime string,
-	t string, st string, q float32, attrs map[string]string) {
+func parsedEqual(t *testing.T,
+	mime, mtype, stype string, q float32, attrs map[string]string) {
+	t.Helper()
 	r, err := ParseMediaRange(mime)
-	_, file, line, _ := runtime.Caller(1)
 	if err != nil {
-		test.Errorf("%s:%d Failed to parse: %s", file, line, err)
-		test.FailNow()
+		t.Fatalf("Failed to parse %q: %s", mime, err)
 	}
-	if got := mediaRangeType(r); t != got {
-		test.Errorf("%s:%d Failed to parse major type %q from %q, got %q",
-			file, line, t, mime, got)
+	if got := mediaRangeType(r); mtype != got {
+		t.Errorf("Failed to parse major type %q from %q, got %q",
+			mtype, mime, got)
 	}
-	if got := mediaRangeSubType(r); st != got {
-		test.Errorf("%s:%d Failed to parse minor type %q from %q, got %q",
-			file, line, st, mime, got)
+	if got := mediaRangeSubType(r); stype != got {
+		t.Errorf("Failed to parse minor type %q from %q, got %q",
+			stype, mime, got)
 	}
 	if q != r.Quality() {
-		test.Errorf("%s:%d Failed to parse quality %v from %q, got %v",
-			file, line, st, mime, r.Quality())
+		t.Errorf("Failed to parse quality %v from %q, got %v",
+			q, mime, r.Quality())
 	}
 	if !equalAttrs(attrs, r.attrs) {
-		test.Errorf("%s:%d Failed to parse attributes, expected %v, got %v",
-			file, line, attrs, r.attrs)
+		t.Errorf("Failed to parse attributes %v from %q, got %v",
+			attrs, mime, r.attrs)
 	}
 }
 

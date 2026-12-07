@@ -24,7 +24,6 @@ var (
 
 // mkRSAKey generates a fresh RSA key.
 func mkRSAKey(t *testing.T) *rsa.PrivateKey {
-	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	core.AssertMustNoError(t, err, "generate RSA key")
 	return key
@@ -32,7 +31,6 @@ func mkRSAKey(t *testing.T) *rsa.PrivateKey {
 
 // mkEd25519Key generates a fresh Ed25519 key.
 func mkEd25519Key(t *testing.T) ed25519.PrivateKey {
-	t.Helper()
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	core.AssertMustNoError(t, err, "generate Ed25519 key")
 	return key
@@ -41,7 +39,6 @@ func mkEd25519Key(t *testing.T) ed25519.PrivateKey {
 // mkX25519Key generates a fresh X25519 key. It marshals to PKCS8 but is a
 // key-agreement key, not a crypto.Signer, so it is not an x509utils.PrivateKey.
 func mkX25519Key(t *testing.T) *ecdh.PrivateKey {
-	t.Helper()
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	core.AssertMustNoError(t, err, "generate X25519 key")
 	return key
@@ -61,8 +58,7 @@ func certBlock(der []byte) *pem.Block {
 }
 
 // pkcs1Block wraps an RSA key as a PKCS1 "RSA PRIVATE KEY" block.
-func pkcs1Block(t *testing.T, key *rsa.PrivateKey) *pem.Block {
-	t.Helper()
+func pkcs1Block(key *rsa.PrivateKey) *pem.Block {
 	return &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}
 }
 
@@ -93,10 +89,20 @@ type blockToPrivateKeyTestCase struct {
 }
 
 func newBlockToPrivateKeyTestCase(name string, block *pem.Block,
-	want x509utils.PrivateKey, wantErr error) blockToPrivateKeyTestCase {
+	want x509utils.PrivateKey) blockToPrivateKeyTestCase {
 	return blockToPrivateKeyTestCase{
-		want:    want,
-		wantErr: wantErr,
+		want:    mustNotZero(want, "blockToPrivateKeyTestCase: every accepted row must state the key it gives"),
+		wantErr: nil,
+		block:   block,
+		name:    name,
+	}
+}
+
+func newBlockToPrivateKeyTestCaseError(name string, block *pem.Block,
+	wantErr error) blockToPrivateKeyTestCase {
+	return blockToPrivateKeyTestCase{
+		want:    nil,
+		wantErr: mustNotZero(wantErr, "blockToPrivateKeyTestCase: every refused row must state its error"),
 		block:   block,
 		name:    name,
 	}
@@ -105,8 +111,6 @@ func newBlockToPrivateKeyTestCase(name string, block *pem.Block,
 func (tc blockToPrivateKeyTestCase) Name() string { return tc.name }
 
 func (tc blockToPrivateKeyTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	got, err := x509utils.BlockToPrivateKey(tc.block)
 	if tc.wantErr != nil {
 		core.AssertErrorIs(t, err, tc.wantErr, "error")
@@ -120,27 +124,25 @@ func (tc blockToPrivateKeyTestCase) Test(t *testing.T) {
 }
 
 func blockToPrivateKeyTestCases(t *testing.T) []blockToPrivateKeyTestCase {
-	t.Helper()
-
 	rsaKey := mkRSAKey(t)
 	ecKey := mkKey(t)
 	edKey := mkEd25519Key(t)
 
 	return core.S(
 		newBlockToPrivateKeyTestCase("RSA PKCS1",
-			pkcs1Block(t, rsaKey), rsaKey, nil),
+			pkcs1Block(rsaKey), rsaKey),
 		newBlockToPrivateKeyTestCase("EC PKCS8",
-			pkcs8Block(t, ecKey), ecKey, nil),
+			pkcs8Block(t, ecKey), ecKey),
 		newBlockToPrivateKeyTestCase("EC SEC1",
-			sec1Block(t, ecKey), ecKey, nil),
+			sec1Block(t, ecKey), ecKey),
 		newBlockToPrivateKeyTestCase("Ed25519 PKCS8",
-			pkcs8Block(t, edKey), edKey, nil),
+			pkcs8Block(t, edKey), edKey),
 		// X25519 parses as PKCS8 but is not a crypto.Signer, so the
 		// PrivateKey assertion fails: ErrNotSupported, not a defensive arm.
-		newBlockToPrivateKeyTestCase("X25519 PKCS8 unsupported",
-			pkcs8Block(t, mkX25519Key(t)), nil, x509utils.ErrNotSupported),
-		newBlockToPrivateKeyTestCase("certificate block",
-			certBlock(nil), nil, x509utils.ErrIgnored),
+		newBlockToPrivateKeyTestCaseError("X25519 PKCS8 unsupported",
+			pkcs8Block(t, mkX25519Key(t)), x509utils.ErrNotSupported),
+		newBlockToPrivateKeyTestCaseError("certificate block",
+			certBlock(nil), x509utils.ErrIgnored),
 	)
 }
 
@@ -158,7 +160,7 @@ func TestBlockToPrivateKeyMalformed(t *testing.T) {
 }
 
 // TestBlockNilGuards checks the public block parsers reject a nil *pem.Block
-// with core.ErrInvalid instead of dereferencing it and panicking (F63).
+// with core.ErrInvalid instead of dereferencing it and panicking.
 func TestBlockNilGuards(t *testing.T) {
 	t.Run("BlockToPrivateKey", func(t *testing.T) {
 		_, err := x509utils.BlockToPrivateKey(nil)
@@ -184,10 +186,21 @@ type blockToCertificateTestCase struct {
 }
 
 func newBlockToCertificateTestCase(name string, block *pem.Block,
-	want *x509.Certificate, wantErr error) blockToCertificateTestCase {
+	want *x509.Certificate) blockToCertificateTestCase {
 	return blockToCertificateTestCase{
-		want:    want,
-		wantErr: wantErr,
+		want: mustNotZero(want,
+			"blockToCertificateTestCase: every accepted row must state the certificate it gives"),
+		wantErr: nil,
+		block:   block,
+		name:    name,
+	}
+}
+
+func newBlockToCertificateTestCaseError(name string, block *pem.Block,
+	wantErr error) blockToCertificateTestCase {
+	return blockToCertificateTestCase{
+		want:    nil,
+		wantErr: mustNotZero(wantErr, "blockToCertificateTestCase: every refused row must state its error"),
 		block:   block,
 		name:    name,
 	}
@@ -196,8 +209,6 @@ func newBlockToCertificateTestCase(name string, block *pem.Block,
 func (tc blockToCertificateTestCase) Name() string { return tc.name }
 
 func (tc blockToCertificateTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	got, err := x509utils.BlockToCertificate(tc.block)
 	if tc.wantErr != nil {
 		core.AssertErrorIs(t, err, tc.wantErr, "error")
@@ -211,15 +222,13 @@ func (tc blockToCertificateTestCase) Test(t *testing.T) {
 }
 
 func blockToCertificateTestCases(t *testing.T) []blockToCertificateTestCase {
-	t.Helper()
-
 	cert := certSpec{cn: "block.test"}.build(t).cert
 
 	return core.S(
 		newBlockToCertificateTestCase("certificate",
-			certBlock(cert.Raw), cert, nil),
-		newBlockToCertificateTestCase("wrong type",
-			keyBlock(nil), nil, x509utils.ErrIgnored),
+			certBlock(cert.Raw), cert),
+		newBlockToCertificateTestCaseError("wrong type",
+			keyBlock(nil), x509utils.ErrIgnored),
 	)
 }
 
@@ -246,10 +255,20 @@ type blockToRSAPrivateKeyTestCase struct {
 }
 
 func newBlockToRSAPrivateKeyTestCase(name string, block *pem.Block,
-	want *rsa.PrivateKey, wantErr error) blockToRSAPrivateKeyTestCase {
+	want *rsa.PrivateKey) blockToRSAPrivateKeyTestCase {
 	return blockToRSAPrivateKeyTestCase{
-		want:    want,
-		wantErr: wantErr,
+		want:    mustNotZero(want, "blockToRSAPrivateKeyTestCase: every accepted row must state the key it gives"),
+		wantErr: nil,
+		block:   block,
+		name:    name,
+	}
+}
+
+func newBlockToRSAPrivateKeyTestCaseError(name string, block *pem.Block,
+	wantErr error) blockToRSAPrivateKeyTestCase {
+	return blockToRSAPrivateKeyTestCase{
+		want:    nil,
+		wantErr: mustNotZero(wantErr, "blockToRSAPrivateKeyTestCase: every refused row must state its error"),
 		block:   block,
 		name:    name,
 	}
@@ -258,8 +277,6 @@ func newBlockToRSAPrivateKeyTestCase(name string, block *pem.Block,
 func (tc blockToRSAPrivateKeyTestCase) Name() string { return tc.name }
 
 func (tc blockToRSAPrivateKeyTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	got, err := x509utils.BlockToRSAPrivateKey(tc.block)
 	if tc.wantErr != nil {
 		core.AssertErrorIs(t, err, tc.wantErr, "error")
@@ -273,15 +290,13 @@ func (tc blockToRSAPrivateKeyTestCase) Test(t *testing.T) {
 }
 
 func blockToRSAPrivateKeyTestCases(t *testing.T) []blockToRSAPrivateKeyTestCase {
-	t.Helper()
-
 	rsaKey := mkRSAKey(t)
 
 	return core.S(
 		newBlockToRSAPrivateKeyTestCase("RSA PKCS1",
-			pkcs1Block(t, rsaKey), rsaKey, nil),
-		newBlockToRSAPrivateKeyTestCase("EC ignored",
-			pkcs8Block(t, mkKey(t)), nil, x509utils.ErrIgnored),
+			pkcs1Block(rsaKey), rsaKey),
+		newBlockToRSAPrivateKeyTestCaseError("EC ignored",
+			pkcs8Block(t, mkKey(t)), x509utils.ErrIgnored),
 	)
 }
 

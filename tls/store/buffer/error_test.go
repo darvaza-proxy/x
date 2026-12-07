@@ -40,8 +40,6 @@ func newNewErrorTestCase(name string, base error, op, note,
 func (tc newErrorTestCase) Name() string { return tc.name }
 
 func (tc newErrorTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	sn := buffer.NewSourceName(nil, "")
 	err := sn.NewError(tc.base, tc.op, tc.note)
 
@@ -58,9 +56,8 @@ func newErrorTestCases() []newErrorTestCase {
 		newNewErrorTestCase("op and note", nil, "read", "bad", "read: bad"),
 		newNewErrorTestCase("note only", nil, "", "bad", "bad"),
 		newNewErrorTestCase("op only", nil, "read", "", "read"),
-		// err != nil: the annotation must wrap the base. F52 regression: the
-		// single-annotation arms wrapped with the empty variable, so
-		// core.Wrap returned the bare base and the annotation was lost.
+		// err != nil: an annotation, even op or note alone, wraps the base;
+		// with none, the base passes through.
 		newNewErrorTestCase("wrap pass-through", errBoom, "", "", "boom"),
 		newNewErrorTestCase("wrap note only", errBoom, "", "label", "label"),
 		newNewErrorTestCase("wrap op only", errBoom, "verb", "", "verb"),

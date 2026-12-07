@@ -107,7 +107,6 @@ func (tc parseCase[T, PT]) Name() string { return tc.name }
 
 //revive:disable-next-line:confusing-naming two-parameter receiver misfiled as a function
 func (tc parseCase[T, PT]) Test(t *testing.T) {
-	t.Helper()
 	got, err := parseAs[T](tc.in)
 	core.AssertEqual(t, tc.want, got, "value")
 	tc.assertError(t, err)
@@ -118,7 +117,6 @@ func (tc parseCase[T, PT]) Test(t *testing.T) {
 // stores the value on success and, on failure, wraps the parser's
 // report in its own name and leaves the seeded receiver alone.
 func (tc parseCase[T, PT]) testUnmarshalText(t *testing.T) {
-	t.Helper()
 	core.AssertMustNotEqual(t, tc.want, tc.seed, "seed")
 	got := tc.seed
 	err := PT(&got).UnmarshalText([]byte(tc.in))
@@ -354,22 +352,18 @@ func TestParse(t *testing.T) {
 }
 
 func runTestParseInt32(t *testing.T) {
-	t.Helper()
 	core.RunTestCases(t, parseInt32Cases())
 }
 
 func runTestParseInt64(t *testing.T) {
-	t.Helper()
 	core.RunTestCases(t, parseInt64Cases())
 }
 
 func runTestParseUint128(t *testing.T) {
-	t.Helper()
 	core.RunTestCases(t, parseUint128Cases())
 }
 
 func runTestParseInt128(t *testing.T) {
-	t.Helper()
 	core.RunTestCases(t, parseInt128Cases())
 }
 
@@ -394,14 +388,12 @@ func (tc parseAllocsCase[T, PT]) Name() string { return tc.name }
 
 //revive:disable-next-line:confusing-naming two-parameter receiver misfiled as a function
 func (tc parseAllocsCase[T, PT]) Test(t *testing.T) {
-	t.Helper()
 	tc.countParse(t)
 	tc.countUnmarshalText(t)
 }
 
 // countParse reads the text through the parser of T.
 func (tc parseAllocsCase[T, PT]) countParse(t *testing.T) {
-	t.Helper()
 	var got T
 	var err error
 	allocs := testing.AllocsPerRun(10, func() {
@@ -415,7 +407,6 @@ func (tc parseAllocsCase[T, PT]) countParse(t *testing.T) {
 // countUnmarshalText reads the text through UnmarshalText on *T, from
 // bytes made before the count starts.
 func (tc parseAllocsCase[T, PT]) countUnmarshalText(t *testing.T) {
-	t.Helper()
 	b := []byte(tc.in)
 	var got T
 	var err error
@@ -444,7 +435,6 @@ func parseAllocsCases[T num.Number[T], PT textUnmarshaler[T]](text string,
 // 128-bit integers' as printed alone, already past the 32 bytes, 39 for
 // MaxUint128 and 40 for MinInt128.
 func runTestParseAllocs(t *testing.T) {
-	t.Helper()
 	int32s := parseAllocsCases[num.Int32, *num.Int32]("-2147483648",
 		num.AsInt32(math.MinInt32))
 	int64s := parseAllocsCases[num.Int64, *num.Int64]("-9223372036854775808",
@@ -509,7 +499,6 @@ type roundTrip func(t *testing.T, cases []textCase) int
 func runTestParseRoundTrip(table func() []textCase,
 	parsers ...roundTrip) func(*testing.T) {
 	return func(t *testing.T) {
-		t.Helper()
 		cases := table()
 		taken := 0
 		for _, p := range parsers {
@@ -524,7 +513,6 @@ func runTestParseRoundTrip(table func() []textCase,
 func roundTripOf[T num.Number[T], PT textUnmarshaler[T]](name string,
 	seed T) roundTrip {
 	return func(t *testing.T, cases []textCase) int {
-		t.Helper()
 		rows := textParseCases[T, PT](cases, seed)
 		t.Run(name, func(t *testing.T) {
 			core.AssertMustNotEqual(t, 0, len(rows), "rows")
@@ -542,12 +530,11 @@ func roundTripOf[T num.Number[T], PT textUnmarshaler[T]](name string,
 // any width: a success with the same value, and a syntax failure, its
 // stray byte coming before any overflow, with zero; past strconv's
 // range they read on where strconv stops, their answer read from the
-// text itself, as runTestPastStrconv checks. Each text is run, through
-// the parser and through UnmarshalText on the pointer, as the
-// parseCase row built from strconv's answer, so the whole corpus
-// reaches the bytes path too. The corpus holds the forms strconv takes
-// and the ones it refuses, so the rows enforce strconv's grammar
-// rather than transcribe a reading of it.
+// text itself by newParseCasePastStrconv. Each text is run, through the
+// parser and through UnmarshalText on the pointer, as the parseCase row
+// of its answer, so the whole corpus reaches the bytes path too. The
+// corpus holds the forms strconv takes and the ones it refuses, so the
+// rows enforce strconv's grammar rather than transcribe a reading of it.
 type parseCrossCase struct {
 	in   string
 	name string
@@ -567,7 +554,6 @@ func quoteName(s string) string {
 func (tc parseCrossCase) Name() string { return tc.name }
 
 func (tc parseCrossCase) Test(t *testing.T) {
-	t.Helper()
 	want32, err32 := strconv.ParseInt(tc.in, 10, 32)
 	t.Run("int32", newParseCaseFromStrconv(tc.name, tc.in, seed32,
 		num.AsInt32(int32(want32)), err32).Test)
@@ -583,20 +569,19 @@ func (tc parseCrossCase) Test(t *testing.T) {
 // testUint128 checks ParseUint128 against strconv.ParseUint at 64 bits,
 // past whose range the bound is MaxUint128.
 func (tc parseCrossCase) testUint128(t *testing.T) {
-	t.Helper()
 	want, err := strconv.ParseUint(tc.in, 10, 64)
 	if !errors.Is(err, strconv.ErrRange) {
 		newParseCaseFromStrconv(tc.name, tc.in, seedU128, num.AsUint128(want),
 			err).Test(t)
 		return
 	}
-	runTestPastStrconv(t, tc, seedU128, maxUint128Text)
+	newParseCasePastStrconv(t, tc.name, tc.in, seedU128,
+		maxUint128Text).Test(t)
 }
 
 // testInt128 checks ParseInt128 against strconv.ParseInt at 64 bits,
 // past whose range the bound is the one on the side strconv clamps to.
 func (tc parseCrossCase) testInt128(t *testing.T) {
-	t.Helper()
 	want, err := strconv.ParseInt(tc.in, 10, 64)
 	if !errors.Is(err, strconv.ErrRange) {
 		newParseCaseFromStrconv(tc.name, tc.in, seed128, num.AsInt128(want),
@@ -607,38 +592,35 @@ func (tc parseCrossCase) testInt128(t *testing.T) {
 	if want < 0 {
 		bound = minInt128Text
 	}
-	runTestPastStrconv(t, tc, seed128, bound)
+	newParseCasePastStrconv(t, tc.name, tc.in, seed128, bound).Test(t)
 }
 
-// runTestPastStrconv checks the 128-bit parser of T on a text strconv
-// refuses as past its 64-bit range, bound being the text of the
-// parser's own bound on the side strconv clamps to. The answer is read
-// from the text through math/big, from the left as strconv reads it: a
-// run of digits past 128 bits fails on range with the bound, whatever
-// follows it; any other run fails on syntax with zero when a byte
-// follows it, on range with the bound when it passes the magnitude of
-// the bound, and otherwise parses to the value it names under the
-// sign. The parseCase row of that answer checks the report and
-// UnmarshalText as on any other row.
-func runTestPastStrconv[T num.Number[T], PT textUnmarshaler[T]](t *testing.T,
-	tc parseCrossCase, seed T, bound string) {
-	t.Helper()
+// newParseCasePastStrconv returns the parseCase row that checks the
+// 128-bit parser of T on in, a text strconv refuses as past its 64-bit
+// range; bound is the text of that parser's own bound on the side
+// strconv clamps to. The answer the row expects is read from the text
+// through math/big, from the left as strconv reads it: a run of digits
+// past 128 bits fails on range with the bound, whatever follows it; any
+// other run fails on syntax with zero when a byte follows it, on range
+// with the bound when it passes the magnitude of the bound, and
+// otherwise parses to the value it names under the sign.
+func newParseCasePastStrconv[T num.Number[T], PT textUnmarshaler[T]](
+	t *testing.T, name, in string, seed T, bound string) parseCase[T, PT] {
 	var zero T
-	neg, run, rest := splitDigitRun(tc.in)
+	neg, run, rest := splitDigitRun(in)
 	u, limit := bigOf(t, run), bigOf(t, bound)
 	clamp := fromBig[T](limit)
 	switch {
 	case u.Cmp(bigOf(t, maxUint128Text)) > 0:
-		newParseCaseErr[T, PT](tc.name, tc.in, seed, clamp, num.ErrRange).Test(t)
+		return newParseCaseErr[T, PT](name, in, seed, clamp, num.ErrRange)
 	case rest != "":
-		newParseCaseErr[T, PT](tc.name, tc.in, seed, zero, num.ErrSyntax).Test(t)
+		return newParseCaseErr[T, PT](name, in, seed, zero, num.ErrSyntax)
 	case u.CmpAbs(limit) > 0:
-		newParseCaseErr[T, PT](tc.name, tc.in, seed, clamp, num.ErrRange).Test(t)
+		return newParseCaseErr[T, PT](name, in, seed, clamp, num.ErrRange)
 	case neg:
-		want := fromBig[T](u.Neg(u))
-		newParseCase[T, PT](tc.name, tc.in, seed, want).Test(t)
+		return newParseCase[T, PT](name, in, seed, fromBig[T](u.Neg(u)))
 	default:
-		newParseCase[T, PT](tc.name, tc.in, seed, fromBig[T](u)).Test(t)
+		return newParseCase[T, PT](name, in, seed, fromBig[T](u))
 	}
 }
 
@@ -657,7 +639,6 @@ func splitDigitRun(s string) (neg bool, run, rest string) {
 // bigOf returns the value of a decimal text, an optional sign and the
 // digits, as math/big reads it.
 func bigOf(t *testing.T, s string) *big.Int {
-	t.Helper()
 	v, ok := new(big.Int).SetString(s, 10)
 	core.AssertMustTrue(t, ok, "decimal %q", s)
 	return v
@@ -845,7 +826,6 @@ func (tc unmarshalTextNilCase[T, PT]) Name() string { return tc.name }
 
 //revive:disable-next-line:confusing-naming two-parameter receiver misfiled as a function
 func (tc unmarshalTextNilCase[T, PT]) Test(t *testing.T) {
-	t.Helper()
 	var p PT
 	err := p.UnmarshalText([]byte(tc.in))
 	core.AssertMustError(t, err, "UnmarshalText")

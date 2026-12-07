@@ -25,7 +25,6 @@ type testCert struct {
 }
 
 func baseTemplate(t *testing.T, cn string, dns []string) *x509.Certificate {
-	t.Helper()
 	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 	core.AssertMustNoError(t, err, "serial")
 

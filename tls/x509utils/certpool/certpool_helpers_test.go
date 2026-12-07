@@ -17,7 +17,7 @@ import (
 func mkIPLeaf(t *testing.T, ip string) testCert {
 	t.Helper()
 	parsed := net.ParseIP(ip)
-	core.AssertMustNotNil(t, parsed, "parse ip")
+	core.AssertMustNotNil(t, parsed, "parse IP")
 
 	tmpl := baseTemplate(t, ip, nil)
 	tmpl.IPAddresses = []net.IP{parsed}
@@ -27,7 +27,6 @@ func mkIPLeaf(t *testing.T, ip string) testCert {
 // mkPopulatedPool builds a pool holding a root CA and two leaves it signed,
 // returning the pool and the certificates it contains in insertion order.
 func mkPopulatedPool(t *testing.T) (*certpool.CertPool, []*x509.Certificate) {
-	t.Helper()
 	root := mkTestCA(t, "Pool Root", nil)
 	one := mkTestLeaf(t, "one.example.com", &root)
 	two := mkTestLeaf(t, "two.example.com", &root)
@@ -42,11 +41,19 @@ func mkPopulatedPool(t *testing.T) (*certpool.CertPool, []*x509.Certificate) {
 
 // certPEM encodes certificates as concatenated PEM CERTIFICATE blocks.
 func certPEM(t *testing.T, certs ...*x509.Certificate) []byte {
-	t.Helper()
 	var buf bytes.Buffer
 	for _, c := range certs {
 		err := pem.Encode(&buf, &pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})
-		core.AssertMustNoError(t, err, "encode pem")
+		core.AssertMustNoError(t, err, "encode PEM")
 	}
 	return buf.Bytes()
+}
+
+// mustNotZero returns value, and panics with message when it is the zero
+// value of its type.
+func mustNotZero[T any](value T, message string) T {
+	if core.IsZero(value) {
+		panic(message)
+	}
+	return value
 }

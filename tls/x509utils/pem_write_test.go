@@ -40,22 +40,20 @@ type writeCertTestCase struct {
 func (tc writeCertTestCase) Name() string { return tc.name }
 
 func (tc writeCertTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	var buf bytes.Buffer
 	n, err := x509utils.WriteCert(&buf, tc.cert)
 
 	if tc.wantMsg == "" {
 		core.AssertNoError(t, err, "error")
 		core.AssertEqual(t, int64(buf.Len()), n, "written")
-		core.AssertContains(t, buf.String(), "BEGIN CERTIFICATE", "pem")
+		core.AssertContains(t, buf.String(), "BEGIN CERTIFICATE", "PEM")
 		return
 	}
 
 	core.AssertEqual(t, int64(0), n, "written")
 	core.AssertMustError(t, err, "error")
 	core.AssertEqual(t, tc.wantMsg, err.Error(), "message")
-	// every WriteCert rejection defaults to core.ErrInvalid (F44).
+	// every WriteCert rejection defaults to core.ErrInvalid.
 	core.AssertErrorIs(t, err, core.ErrInvalid, "invalid")
 
 	// the rejection threads the offending cert through unchanged.
@@ -63,27 +61,36 @@ func (tc writeCertTestCase) Test(t *testing.T) {
 	core.AssertSame(t, tc.cert, ec.Cert, "cert")
 }
 
-func newWriteCertTestCase(name string, cert *x509.Certificate,
+func newWriteCertTestCase(name string,
+	cert *x509.Certificate) writeCertTestCase {
+	return writeCertTestCase{
+		cert:    cert,
+		name:    name,
+		wantMsg: "",
+	}
+}
+
+func newWriteCertTestCaseError(name string, cert *x509.Certificate,
 	wantMsg string) writeCertTestCase {
 	return writeCertTestCase{
 		cert:    cert,
 		name:    name,
-		wantMsg: wantMsg,
+		wantMsg: mustNotZero(wantMsg, "writeCertTestCase: every refused row must state its message"),
 	}
 }
 
 func writeCertTestCases() []writeCertTestCase {
 	return core.S(
 		// nil cert: nothing to thread through, just a reason.
-		newWriteCertTestCase("nil", nil,
+		newWriteCertTestCaseError("nil", nil,
 			"invalid certificate: not provided"),
 		// a cert with no DER cannot be encoded; the cert is carried.
-		newWriteCertTestCase("empty raw", &x509.Certificate{},
+		newWriteCertTestCaseError("empty raw", &x509.Certificate{},
 			"invalid certificate: missing Raw DER certificate"),
 		// pem.Encode wraps the Raw bytes verbatim; no parsing happens, so any
 		// non-empty Raw yields a PEM block.
 		newWriteCertTestCase("encodes raw",
-			&x509.Certificate{Raw: []byte("not real DER")}, ""),
+			&x509.Certificate{Raw: []byte("not real DER")}),
 	)
 }
 
@@ -127,8 +134,6 @@ type writeKeyTestCase struct {
 func (tc writeKeyTestCase) Name() string { return tc.name }
 
 func (tc writeKeyTestCase) Test(t *testing.T) {
-	t.Helper()
-
 	var buf bytes.Buffer
 	n, err := x509utils.WriteKey(&buf, tc.key)
 
@@ -153,25 +158,32 @@ func (tc writeKeyTestCase) Test(t *testing.T) {
 	core.AssertTrue(t, got.Equal(tc.key), "key round-trip")
 }
 
-func newWriteKeyTestCase(name string, key x509utils.PrivateKey,
-	wantErr bool) writeKeyTestCase {
+func newWriteKeyTestCase(name string,
+	key x509utils.PrivateKey) writeKeyTestCase {
+	return writeKeyTestCase{
+		key:     mustNotZero(key, "writeKeyTestCase: every accepted row must state the key it writes"),
+		name:    name,
+		wantErr: false,
+	}
+}
+
+func newWriteKeyTestCaseError(name string,
+	key x509utils.PrivateKey) writeKeyTestCase {
 	return writeKeyTestCase{
 		key:     key,
 		name:    name,
-		wantErr: wantErr,
+		wantErr: true,
 	}
 }
 
 func writeKeyTestCases(t *testing.T) []writeKeyTestCase {
-	t.Helper()
-
 	return core.S(
 		// a real key round-trips through PKCS8; WriteKey is type-agnostic,
 		// so one key type covers the encode-and-flush path.
-		newWriteKeyTestCase("ECDSA", mkKey(t), false),
+		newWriteKeyTestCase("ECDSA", mkKey(t)),
 		// a nil key and an unrecognised key type both fail PKCS8 marshalling.
-		newWriteKeyTestCase("nil key", nil, true),
-		newWriteKeyTestCase("unsupported key", unsupportedKey{}, true),
+		newWriteKeyTestCaseError("nil key", nil),
+		newWriteKeyTestCaseError("unsupported key", unsupportedKey{}),
 	)
 }
 
