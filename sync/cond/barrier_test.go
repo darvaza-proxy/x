@@ -64,7 +64,7 @@ func barrierStateTestCases() []barrierStateTestCase {
 			func() *cond.Barrier { return &cond.Barrier{} },
 			true, true),
 		newBarrierStateTestCase("initialised",
-			func() *cond.Barrier { return cond.NewBarrier() },
+			cond.NewBarrier,
 			false, false),
 		newBarrierStateTestCase("closed",
 			func() *cond.Barrier {
@@ -180,7 +180,7 @@ func barrierCloseTestCases() []barrierCloseTestCase {
 			func() *cond.Barrier { return &cond.Barrier{} },
 			errors.ErrNotInitialised),
 		newBarrierCloseTestCase("happy path",
-			func() *cond.Barrier { return cond.NewBarrier() },
+			cond.NewBarrier,
 			nil),
 		newBarrierCloseTestCase("double close",
 			func() *cond.Barrier {
@@ -237,7 +237,7 @@ var _ core.TestCase = barrierTryAcquireTestCase{}
 func barrierTryAcquireTestCases() []barrierTryAcquireTestCase {
 	return []barrierTryAcquireTestCase{
 		newBarrierTryAcquireTestCase("fresh barrier yields token",
-			func() *cond.Barrier { return cond.NewBarrier() },
+			cond.NewBarrier,
 			true),
 		// The Barrier returned here is intentionally left in a
 		// permanently-held state: the token is received but never
