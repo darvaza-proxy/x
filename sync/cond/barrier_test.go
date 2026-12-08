@@ -588,5 +588,6 @@ func TestTokenWait(t *testing.T) {
 // copy guard adding nothing.
 func TestBarrierSize(t *testing.T) {
 	var b cond.Barrier
-	core.AssertEqual(t, 2*unsafe.Sizeof(unsafe.Pointer(nil)), unsafe.Sizeof(b), "Barrier")
+	want := 2 * unsafe.Sizeof(unsafe.Pointer(nil))         // skipcq: GSC-G103
+	core.AssertEqual(t, want, unsafe.Sizeof(b), "Barrier") // skipcq: GSC-G103
 }
