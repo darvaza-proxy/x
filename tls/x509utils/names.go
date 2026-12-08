@@ -137,6 +137,9 @@ func bracketAddr(addr netip.Addr) string {
 // present, and returns it in brackets, the key certificates are looked
 // up by, with any 4-in-6 mapping and scope zone dropped. A name is
 // refused.
+//
+// Deprecated: Use NameAsKey, which gives the same key for an IP address
+// and takes a name as well.
 func NameAsIP(name string) (string, bool) {
 	if _, addr, ok := doSanitizeName(name); ok && addr.IsValid() {
 		// an IP address, in brackets
