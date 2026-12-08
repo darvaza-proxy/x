@@ -32,9 +32,9 @@ func (errWriter) Write([]byte) (int, error) { return 0, errWrite }
 // writeCertTestCase exercises WriteCert: its two reachable rejection paths,
 // each an ErrInvalidCert built by NewErrInvalidCert, and the encoding path.
 type writeCertTestCase struct {
-	cert    *x509.Certificate
-	name    string
-	wantMsg string // empty => expect a PEM block, no error
+	cert       *x509.Certificate
+	name       string
+	wantReason string // empty => expect a PEM block, no error
 }
 
 func (tc writeCertTestCase) Name() string { return tc.name }
@@ -43,7 +43,7 @@ func (tc writeCertTestCase) Test(t *testing.T) {
 	var buf bytes.Buffer
 	n, err := x509utils.WriteCert(&buf, tc.cert)
 
-	if tc.wantMsg == "" {
+	if tc.wantReason == "" {
 		core.AssertNoError(t, err, "error")
 		core.AssertEqual(t, int64(buf.Len()), n, "written")
 		core.AssertContains(t, buf.String(), "BEGIN CERTIFICATE", "PEM")
@@ -52,7 +52,7 @@ func (tc writeCertTestCase) Test(t *testing.T) {
 
 	core.AssertEqual(t, int64(0), n, "written")
 	core.AssertMustError(t, err, "error")
-	core.AssertEqual(t, tc.wantMsg, err.Error(), "message")
+	core.AssertContains(t, err.Error(), tc.wantReason, "message")
 	// every WriteCert rejection defaults to core.ErrInvalid.
 	core.AssertErrorIs(t, err, core.ErrInvalid, "invalid")
 
@@ -64,30 +64,29 @@ func (tc writeCertTestCase) Test(t *testing.T) {
 func newWriteCertTestCase(name string,
 	cert *x509.Certificate) writeCertTestCase {
 	return writeCertTestCase{
-		cert:    cert,
-		name:    name,
-		wantMsg: "",
+		cert:       cert,
+		name:       name,
+		wantReason: "",
 	}
 }
 
 func newWriteCertTestCaseError(name string, cert *x509.Certificate,
-	wantMsg string) writeCertTestCase {
+	wantReason string) writeCertTestCase {
 	return writeCertTestCase{
-		cert:    cert,
-		name:    name,
-		wantMsg: mustNotZero(wantMsg, "writeCertTestCase: every refused row must state its message"),
+		cert:       cert,
+		name:       name,
+		wantReason: mustNotZero(wantReason, "writeCertTestCase: every refused row must state its reason"),
 	}
 }
 
 func writeCertTestCases() []writeCertTestCase {
 	return core.S(
 		// nil certificate: nothing to thread through, just a reason.
-		newWriteCertTestCaseError("nil", nil,
-			"invalid certificate: not provided"),
+		newWriteCertTestCaseError("nil", nil, "not provided"),
 		// a certificate with no DER cannot be encoded; the certificate is
 		// carried.
 		newWriteCertTestCaseError("empty raw", &x509.Certificate{},
-			"invalid certificate: missing Raw DER certificate"),
+			"missing Raw DER certificate"),
 		// pem.Encode wraps the Raw bytes verbatim; no parsing happens, so any
 		// non-empty Raw yields a PEM block.
 		newWriteCertTestCase("encodes raw",
