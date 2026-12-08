@@ -38,12 +38,12 @@ func (tc getTestCase) Test(t *testing.T) {
 	got, err := tc.pool.Get(context.Background(), tc.query)
 	if tc.wantErr != nil {
 		core.AssertErrorIs(t, err, tc.wantErr, "error")
-		core.AssertNil(t, got, "cert")
+		core.AssertNil(t, got, "certificate")
 		return
 	}
 	core.AssertMustNoError(t, err, "get")
-	core.AssertMustNotNil(t, got, "cert")
-	core.AssertTrue(t, got.Equal(tc.want), "cert")
+	core.AssertMustNotNil(t, got, "certificate")
+	core.AssertTrue(t, got.Equal(tc.want), "certificate")
 }
 
 func newGetTestCase(name string, pool *certpool.CertPool, query string,
@@ -104,7 +104,7 @@ func TestGet(t *testing.T) {
 func TestGetNilReceiver(t *testing.T) {
 	got, err := (*certpool.CertPool)(nil).Get(context.Background(), "x")
 	core.AssertErrorIs(t, err, core.ErrNilReceiver, "error")
-	core.AssertNil(t, got, "cert")
+	core.AssertNil(t, got, "certificate")
 }
 
 // TestGetCancelledContext confirms a cancelled context short-circuits the
@@ -119,7 +119,7 @@ func TestGetCancelledContext(t *testing.T) {
 
 	got, err := pool.Get(ctx, "cancel.example.com")
 	core.AssertErrorIs(t, err, context.Canceled, "error")
-	core.AssertNil(t, got, "cert")
+	core.AssertNil(t, got, "certificate")
 }
 
 // TestExportCachesAndInvalidates confirms Export assembles an x509.CertPool,
@@ -175,7 +175,7 @@ func TestForEachAborts(t *testing.T) {
 // second iteration never runs.
 func TestForEachCancelledMidWalk(t *testing.T) {
 	pool, certs := mkPopulatedPool(t)
-	core.AssertMustTrue(t, len(certs) > 1, "need multiple certs")
+	core.AssertMustTrue(t, len(certs) > 1, "need multiple certificates")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

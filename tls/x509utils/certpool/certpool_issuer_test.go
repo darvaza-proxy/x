@@ -86,8 +86,8 @@ func mustHashIssuer(t *testing.T, child *x509.Certificate) certpool.Hash {
 }
 
 // TestGetBySubjectHash confirms a candidate issuer is found by the child's
-// issuer hash (and a cert by its own subject hash), and that the lookup is
-// nil-safe and reports a miss for an empty pool.
+// issuer hash (and a certificate by its own subject hash), and that the
+// lookup is nil-safe and reports a miss for an empty pool.
 func TestGetBySubjectHash(t *testing.T) {
 	root := mkTestCA(t, "Lookup Root", nil)
 	sub := mkTestCA(t, "Lookup Sub", &root)
@@ -104,7 +104,7 @@ func TestGetBySubjectHash(t *testing.T) {
 	// GetByIssuer shortcut resolves to the same candidate
 	core.AssertMustEqual(t, 1, len(pool.GetByIssuer(leaf.cert)), "by issuer")
 
-	// GetBySubject shortcut finds the cert by its own Subject
+	// GetBySubject shortcut finds the certificate by its own Subject
 	bySub := pool.GetBySubject(sub.cert)
 	core.AssertMustEqual(t, 1, len(bySub), "by subject")
 	core.AssertTrue(t, bySub[0].Equal(sub.cert), "subject match is sub")
@@ -112,13 +112,13 @@ func TestGetBySubjectHash(t *testing.T) {
 	// misses / nil-safety
 	core.AssertNil(t, certpool.New().GetByIssuer(leaf.cert), "empty pool")
 	core.AssertNil(t, (*certpool.CertPool)(nil).GetByIssuer(leaf.cert), "nil pool")
-	core.AssertNil(t, pool.GetBySubject(nil), "nil cert by subject")
-	core.AssertNil(t, pool.GetByIssuer(nil), "nil cert by issuer")
+	core.AssertNil(t, pool.GetBySubject(nil), "nil certificate by subject")
+	core.AssertNil(t, pool.GetByIssuer(nil), "nil certificate by issuer")
 }
 
 // TestGetBySubjectHashReturnsTwins confirms the lookup is signature-agnostic:
-// two certs sharing a Subject but holding different keys both land in the
-// bucket and are both returned. Selecting the genuine signer via
+// two certificates sharing a Subject but holding different keys both land in
+// the bucket and are both returned. Selecting the genuine signer via
 // CheckSignatureFrom is the caller's job, not the index's.
 func TestGetBySubjectHashReturnsTwins(t *testing.T) {
 	root := mkTestCA(t, "Twin Root", nil)
@@ -161,7 +161,7 @@ func TestGetBySubjectHashSurvivesClone(t *testing.T) {
 }
 
 // TestGetBySubjectHashAfterDelete confirms the subject index is maintained on
-// delete: once the cert is removed, the lookup misses.
+// delete: once the certificate is removed, the lookup misses.
 func TestGetBySubjectHashAfterDelete(t *testing.T) {
 	root := mkTestCA(t, "Delete Root", nil)
 	sub := mkTestCA(t, "Delete Sub", &root)

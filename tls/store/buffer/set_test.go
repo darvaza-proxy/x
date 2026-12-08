@@ -135,7 +135,7 @@ func TestNewCertSet(t *testing.T) {
 // panics.
 func TestNewCertSetInvalid(t *testing.T) {
 	_, err := buffer.NewCertSet(nil)
-	core.AssertErrorIs(t, err, core.ErrInvalid, "nil cert")
+	core.AssertErrorIs(t, err, core.ErrInvalid, "nil certificate")
 
 	core.AssertPanic(t, func() { buffer.MustCertSet(nil) }, nil, "must panics")
 }

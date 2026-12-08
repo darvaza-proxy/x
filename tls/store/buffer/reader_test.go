@@ -60,8 +60,8 @@ func TestNewAddPrivateKeysCallback(t *testing.T) {
 // TestCallbacksNilReceiver confirms the typed callbacks are nil-receiver safe.
 func TestCallbacksNilReceiver(t *testing.T) {
 	var buf *buffer.Buffer
-	core.AssertNil(t, buf.NewAddCertsCallback(), "certs cb")
-	core.AssertNil(t, buf.NewAddPrivateKeysCallback(), "keys cb")
+	core.AssertNil(t, buf.NewAddCertsCallback(), "certs callback")
+	core.AssertNil(t, buf.NewAddPrivateKeysCallback(), "keys callback")
 }
 
 // TestPushErr confirms a malformed block records an error against its source,
@@ -71,7 +71,7 @@ func TestPushErr(t *testing.T) {
 	bad := &pem.Block{Type: "CERTIFICATE", Bytes: []byte("not a certificate")}
 	feedCerts(t, buf, "bad.pem", bad)
 
-	core.AssertEqual(t, 0, buf.Certs().Len(), "no certs")
+	core.AssertEqual(t, 0, buf.Certs().Len(), "no certificates")
 
 	var errs int
 	buf.ForEach(func(_ fs.FS, name string, _ []x509utils.PrivateKey,

@@ -40,7 +40,7 @@ func (tc nameAsIPTestCase) wantRefused() bool {
 
 func (tc nameAsIPTestCase) Test(t *testing.T) {
 	got, ok := x509utils.NameAsIP(tc.input)
-	core.AssertEqual(t, tc.expected, got, "addr")
+	core.AssertEqual(t, tc.expected, got, "address")
 	core.AssertEqual(t, !tc.wantRefused(), ok, "ok")
 }
 
@@ -398,8 +398,8 @@ func TestNamesNil(t *testing.T) {
 
 // TestNamesDropsAndDeduplicates covers splitDNSNames' empty-name drop, the
 // SliceUnique deduplication, and appendIPAddresses' malformed-IP drop, using
-// certificate literals so Names reads the SANs verbatim (a minted cert could
-// not carry an empty DNSName or a 3-byte IP address).
+// certificate literals so Names reads the SANs verbatim (a minted certificate
+// could not carry an empty DNSName or a 3-byte IP address).
 func TestNamesDropsAndDeduplicates(t *testing.T) {
 	goodIP, err := core.ParseNetIP("1.2.3.4")
 	core.AssertMustNoError(t, err, "parse IP")

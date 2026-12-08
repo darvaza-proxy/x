@@ -56,7 +56,7 @@ func (tc writeCertTestCase) Test(t *testing.T) {
 	// every WriteCert rejection defaults to core.ErrInvalid.
 	core.AssertErrorIs(t, err, core.ErrInvalid, "invalid")
 
-	// the rejection threads the offending cert through unchanged.
+	// the rejection threads the offending certificate through unchanged.
 	ec := core.AssertMustTypeIs[*x509utils.ErrInvalidCert](t, err, "error")
 	core.AssertSame(t, tc.cert, ec.Cert, "cert")
 }
@@ -81,10 +81,11 @@ func newWriteCertTestCaseError(name string, cert *x509.Certificate,
 
 func writeCertTestCases() []writeCertTestCase {
 	return core.S(
-		// nil cert: nothing to thread through, just a reason.
+		// nil certificate: nothing to thread through, just a reason.
 		newWriteCertTestCaseError("nil", nil,
 			"invalid certificate: not provided"),
-		// a cert with no DER cannot be encoded; the cert is carried.
+		// a certificate with no DER cannot be encoded; the certificate is
+		// carried.
 		newWriteCertTestCaseError("empty raw", &x509.Certificate{},
 			"invalid certificate: missing Raw DER certificate"),
 		// pem.Encode wraps the Raw bytes verbatim; no parsing happens, so any

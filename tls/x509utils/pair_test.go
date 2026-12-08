@@ -80,8 +80,8 @@ func TestIsSelfSigned(t *testing.T) {
 	core.RunTestCases(t, isSelfSignedTestCases(t))
 }
 
-// certKeyPairTestCase exercises ValidCertKeyPair: the key must own the cert's
-// public key; nil operands are never comparable.
+// certKeyPairTestCase exercises ValidCertKeyPair: the key must own the
+// certificate's public key; nil operands are never comparable.
 type certKeyPairTestCase struct {
 	cert *x509.Certificate
 	key  crypto.PrivateKey
@@ -109,7 +109,7 @@ func certKeyPairTestCases(t *testing.T) []certKeyPairTestCase {
 	return core.S(
 		newCertKeyPairTestCase("matching", leaf.cert, leaf.key, true),
 		newCertKeyPairTestCase("mismatched key", leaf.cert, stray, false),
-		newCertKeyPairTestCase("nil cert", nil, leaf.key, false),
+		newCertKeyPairTestCase("nil certificate", nil, leaf.key, false),
 		newCertKeyPairTestCase("nil key", leaf.cert, nil, false),
 		// a value that is not an x509utils.PrivateKey never matches.
 		newCertKeyPairTestCase("non-key value", leaf.cert, "not a key", false),
@@ -225,7 +225,7 @@ func validKeyPairTestCases(t *testing.T) []validKeyPairTestCase {
 	return core.S(
 		newValidKeyPairTestCase("matching", k1.Public(), k1, true),
 		newValidKeyPairTestCase("mismatched", k2.Public(), k1, false),
-		newValidKeyPairTestCase("nil pub", nil, k1, false),
+		newValidKeyPairTestCase("nil public key", nil, k1, false),
 		newValidKeyPairTestCase("nil key", k1.Public(), nil, false),
 		// a value that does not implement PrivateKey is incomparable.
 		newValidKeyPairTestCase("non-key", k1.Public(), "not a key", false),

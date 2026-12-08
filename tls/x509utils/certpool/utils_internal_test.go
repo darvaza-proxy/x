@@ -72,7 +72,7 @@ func withoutIssuer() *x509.Certificate {
 
 func validCertTestCases() []validCertTestCase {
 	return []validCertTestCase{
-		newValidCertTestCase("nil cert", nil, false),
+		newValidCertTestCase("nil certificate", nil, false),
 		newValidCertTestCase("no public key", withoutPublicKey(), false),
 		newValidCertTestCase("no DER bytes", withoutRaw(), false),
 		newValidCertTestCase("no subject", withoutSubject(), false),

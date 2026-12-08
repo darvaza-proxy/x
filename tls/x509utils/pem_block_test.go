@@ -177,7 +177,8 @@ func TestBlockNilGuards(t *testing.T) {
 }
 
 // blockToCertificateTestCase feeds a PEM block to BlockToCertificate and checks
-// the returned error and, on success, that it parses back to the original cert.
+// the returned error and, on success, that it parses back to the original
+// certificate.
 type blockToCertificateTestCase struct {
 	want    *x509.Certificate
 	wantErr error
@@ -212,12 +213,12 @@ func (tc blockToCertificateTestCase) Test(t *testing.T) {
 	got, err := x509utils.BlockToCertificate(tc.block)
 	if tc.wantErr != nil {
 		core.AssertErrorIs(t, err, tc.wantErr, "error")
-		core.AssertNil(t, got, "cert")
+		core.AssertNil(t, got, "certificate")
 		return
 	}
 
 	core.AssertMustNoError(t, err, "parse")
-	core.AssertMustNotNil(t, got, "cert")
+	core.AssertMustNotNil(t, got, "certificate")
 	core.AssertTrue(t, got.Equal(tc.want), "round-trip")
 }
 
@@ -241,7 +242,7 @@ func TestBlockToCertificate(t *testing.T) {
 func TestBlockToCertificateMalformed(t *testing.T) {
 	got, err := x509utils.BlockToCertificate(certBlock([]byte("not der")))
 	core.AssertError(t, err, "parse error")
-	core.AssertNil(t, got, "cert")
+	core.AssertNil(t, got, "certificate")
 }
 
 // blockToRSAPrivateKeyTestCase feeds a PEM block to BlockToRSAPrivateKey and
@@ -351,6 +352,6 @@ func TestEncodeCertificate(t *testing.T) {
 
 	got, err := x509utils.BlockToCertificate(block)
 	core.AssertMustNoError(t, err, "parse")
-	core.AssertMustNotNil(t, got, "cert")
+	core.AssertMustNotNil(t, got, "certificate")
 	core.AssertTrue(t, got.Equal(cert), "round-trip")
 }

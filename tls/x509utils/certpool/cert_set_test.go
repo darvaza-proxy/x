@@ -43,7 +43,7 @@ func TestCertSetGetByKey(t *testing.T) {
 
 	other := cs.GetByKey(two.cert.PublicKey)
 	core.AssertMustEqual(t, 1, len(other), "one match")
-	core.AssertTrue(t, other[0].Equal(two.cert), "second key finds its own cert")
+	core.AssertTrue(t, other[0].Equal(two.cert), "second key finds its own certificate")
 
 	core.AssertNil(t, cs.GetByKey(nil), "nil key")
 	core.AssertNil(t, cs.GetByKey("not a key"), "non-key value")
@@ -63,7 +63,7 @@ func TestCertSetGetByPrivateKey(t *testing.T) {
 
 	other := cs.GetByPrivateKey(two.key)
 	core.AssertMustEqual(t, 1, len(other), "one match")
-	core.AssertTrue(t, other[0].Equal(two.cert), "second key finds its own cert")
+	core.AssertTrue(t, other[0].Equal(two.cert), "second key finds its own certificate")
 
 	core.AssertNil(t, cs.GetByPrivateKey(nil), "nil key")
 	core.AssertNil(t, cs.GetByPrivateKey("not a key"), "non-key value")

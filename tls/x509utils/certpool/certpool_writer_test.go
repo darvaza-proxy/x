@@ -43,8 +43,8 @@ func TestPutStoresAndAliases(t *testing.T) {
 
 	got, err := pool.Get(ctx, "alias.example.com")
 	core.AssertMustNoError(t, err, "get alias")
-	core.AssertMustNotNil(t, got, "cert")
-	core.AssertTrue(t, got.Equal(leaf.cert), "same cert by alias")
+	core.AssertMustNotNil(t, got, "certificate")
+	core.AssertTrue(t, got.Equal(leaf.cert), "same certificate by alias")
 }
 
 // TestPutDuplicateReportsExists confirms putting a certificate again under
@@ -232,7 +232,7 @@ func putErrorTestCases(t *testing.T) []putErrorTestCase {
 		newPutErrorTestCase("bad name", pool, "foo%bar.example", cert,
 			core.ErrInvalid),
 		newPutErrorTestCase("port only", pool, ":443", cert, core.ErrInvalid),
-		newPutErrorTestCase("invalid cert", pool, "ok.example.com", nil,
+		newPutErrorTestCase("invalid certificate", pool, "ok.example.com", nil,
 			core.ErrInvalid),
 		newPutErrorTestCase("nil receiver", nil, "ok.example.com", cert,
 			core.ErrNilReceiver),
@@ -449,7 +449,7 @@ func deleteCertErrorTestCases(t *testing.T) []deleteCertErrorTestCase {
 	absent := mkTestLeaf(t, "absent.example.com", nil).cert
 
 	return core.S(
-		newDeleteCertErrorTestCase("invalid cert", pool, nil, core.ErrInvalid),
+		newDeleteCertErrorTestCase("invalid certificate", pool, nil, core.ErrInvalid),
 		newDeleteCertErrorTestCase("nil receiver", nil, valid,
 			core.ErrNilReceiver),
 		newDeleteCertErrorTestCaseCancelled("cancelled", pool, valid),
@@ -468,7 +468,7 @@ func TestAddCertGuards(t *testing.T) {
 	leaf := mkTestLeaf(t, "add.example.com", nil).cert
 
 	core.AssertFalse(t, (*certpool.CertPool)(nil).AddCert(leaf), "nil receiver")
-	core.AssertFalse(t, pool.AddCert(nil), "invalid cert")
+	core.AssertFalse(t, pool.AddCert(nil), "invalid certificate")
 	core.AssertTrue(t, pool.AddCert(leaf), "fresh")
 	core.AssertFalse(t, pool.AddCert(leaf), "duplicate")
 }
@@ -546,7 +546,7 @@ func TestImportPEMParsesAndIgnores(t *testing.T) {
 	pool := certpool.New()
 	n, err := pool.ImportPEM(context.Background(), blob)
 	core.AssertMustNoError(t, err, "import PEM")
-	core.AssertEqual(t, 2, n, "two certs, key ignored")
+	core.AssertEqual(t, 2, n, "two certificates, key ignored")
 }
 
 // TestImportPEMSurfacesParseError confirms a malformed certificate block

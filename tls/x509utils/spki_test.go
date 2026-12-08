@@ -21,10 +21,10 @@ var (
 )
 
 // spkiBytes returns the SubjectPublicKey bit-string bytes for pub by an
-// independent stdlib path, so the expected value never re-derives through
-// SubjectPublicKeyBytes (the function under test). Each key type has its own
-// encoding: an EC key marshals to the uncompressed point, RSA to the PKCS1
-// SEQUENCE, Ed25519 to the raw 32-byte key.
+// independent standard library path, so the expected value never re-derives
+// through SubjectPublicKeyBytes (the function under test). Each key type has
+// its own encoding: an EC key marshals to the uncompressed point, RSA to the
+// PKCS1 SEQUENCE, Ed25519 to the raw 32-byte key.
 func spkiBytes(t *testing.T, pub crypto.PublicKey) []byte {
 	t.Helper()
 	switch k := pub.(type) {

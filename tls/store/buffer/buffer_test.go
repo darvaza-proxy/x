@@ -15,7 +15,7 @@ import (
 )
 
 // feed pushes the given PEM blocks into buf as a single named source via the
-// general add callback (certs and keys both routed by block type).
+// general add callback (certificates and keys both routed by block type).
 func feed(t *testing.T, buf *buffer.Buffer, file string, blocks ...*pem.Block) {
 	cb := buf.NewAddCallback()
 	core.AssertMustNotNil(t, cb, "callback")
@@ -109,7 +109,7 @@ func TestPopulateAndRead(t *testing.T) {
 	buf := buffer.New(context.Background(), nil)
 	feed(t, buf, "leaf.pem", certBlock(leaf), keyBlock(t, leaf))
 
-	core.AssertEqual(t, 1, buf.Certs().Len(), "cert count")
+	core.AssertEqual(t, 1, buf.Certs().Len(), "certificate count")
 	core.AssertEqual(t, 1, buf.Keys().Len(), "key count")
 
 	pairs, err := buf.Pairs()
@@ -216,14 +216,14 @@ func (tc addCertPairCase) Test(t *testing.T) {
 
 // TestAddCertPairOrderIndependent is the core design guarantee: a leaf is
 // paired with its key regardless of injection order or source — key before
-// cert, cert before key, or each in its own source.
+// certificate, certificate before key, or each in its own source.
 func TestAddCertPairOrderIndependent(t *testing.T) {
 	core.RunTestCases(t, []addCertPairCase{
-		newAddCertPairCase("key then cert, one source",
+		newAddCertPairCase("key then certificate, one source",
 			func(t *testing.T, buf *buffer.Buffer, leaf *tls.Certificate) {
 				feed(t, buf, "pair.pem", keyBlock(t, leaf), certBlock(leaf))
 			}),
-		newAddCertPairCase("cert then key, one source",
+		newAddCertPairCase("certificate then key, one source",
 			func(t *testing.T, buf *buffer.Buffer, leaf *tls.Certificate) {
 				feed(t, buf, "pair.pem", certBlock(leaf), keyBlock(t, leaf))
 			}),
