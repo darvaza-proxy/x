@@ -200,17 +200,27 @@ func (tc putErrorTestCase) Test(t *testing.T) {
 	core.AssertEqual(t, before, tc.pool.Count(), "stored")
 }
 
-//revive:disable-next-line:argument-limit
 func newPutErrorTestCase(caseName string, pool *certpool.CertPool,
-	name string, cert *x509.Certificate, cancel bool,
-	wantErr error) putErrorTestCase {
+	name string, cert *x509.Certificate, wantErr error) putErrorTestCase {
 	return putErrorTestCase{
 		pool:     pool,
 		cert:     cert,
 		name:     name,
 		caseName: caseName,
-		wantErr:  wantErr,
-		cancel:   cancel,
+		wantErr:  mustRefusalError(wantErr, "putErrorTestCase"),
+		cancel:   false,
+	}
+}
+
+func newPutErrorTestCaseCancelled(caseName string, pool *certpool.CertPool,
+	name string, cert *x509.Certificate) putErrorTestCase {
+	return putErrorTestCase{
+		pool:     mustNotNil(pool, "putErrorTestCase: a cancelled row needs a pool"),
+		cert:     mustNotNil(cert, "putErrorTestCase: a cancelled row needs a certificate"),
+		name:     mustValidAlias(name, "putErrorTestCase: a cancelled row needs no name or a valid one"),
+		caseName: caseName,
+		wantErr:  context.Canceled,
+		cancel:   true,
 	}
 }
 
@@ -219,16 +229,14 @@ func putErrorTestCases(t *testing.T) []putErrorTestCase {
 	pool := certpool.New()
 
 	return core.S(
-		newPutErrorTestCase("bad name", pool, "foo%bar.example", cert, false,
+		newPutErrorTestCase("bad name", pool, "foo%bar.example", cert,
 			core.ErrInvalid),
-		newPutErrorTestCase("port only", pool, ":443", cert, false,
+		newPutErrorTestCase("port only", pool, ":443", cert, core.ErrInvalid),
+		newPutErrorTestCase("invalid cert", pool, "ok.example.com", nil,
 			core.ErrInvalid),
-		newPutErrorTestCase("invalid cert", pool, "ok.example.com", nil, false,
-			core.ErrInvalid),
-		newPutErrorTestCase("nil receiver", nil, "ok.example.com", cert, false,
+		newPutErrorTestCase("nil receiver", nil, "ok.example.com", cert,
 			core.ErrNilReceiver),
-		newPutErrorTestCase("cancelled", pool, "ok.example.com", cert, true,
-			context.Canceled),
+		newPutErrorTestCaseCancelled("cancelled", pool, "ok.example.com", cert),
 	)
 }
 
@@ -352,13 +360,24 @@ func (tc deleteErrorTestCase) Test(t *testing.T) {
 }
 
 func newDeleteErrorTestCase(caseName string, pool *certpool.CertPool,
-	name string, cancel bool, wantErr error) deleteErrorTestCase {
+	name string, wantErr error) deleteErrorTestCase {
 	return deleteErrorTestCase{
 		pool:     pool,
 		name:     name,
 		caseName: caseName,
-		wantErr:  wantErr,
-		cancel:   cancel,
+		wantErr:  mustRefusalError(wantErr, "deleteErrorTestCase"),
+		cancel:   false,
+	}
+}
+
+func newDeleteErrorTestCaseCancelled(caseName string, pool *certpool.CertPool,
+	name string) deleteErrorTestCase {
+	return deleteErrorTestCase{
+		pool:     mustNotNil(pool, "deleteErrorTestCase: a cancelled row needs a pool"),
+		name:     mustValidName(name, "deleteErrorTestCase: a cancelled row needs a valid name"),
+		caseName: caseName,
+		wantErr:  context.Canceled,
+		cancel:   true,
 	}
 }
 
@@ -366,14 +385,12 @@ func deleteErrorTestCases() []deleteErrorTestCase {
 	pool := certpool.New()
 
 	return core.S(
-		newDeleteErrorTestCase("bad name", pool, "", false, core.ErrInvalid),
-		newDeleteErrorTestCase("port only", pool, ":443", false,
-			core.ErrInvalid),
-		newDeleteErrorTestCase("nil receiver", nil, "ok.example.com", false,
+		newDeleteErrorTestCase("bad name", pool, "", core.ErrInvalid),
+		newDeleteErrorTestCase("port only", pool, ":443", core.ErrInvalid),
+		newDeleteErrorTestCase("nil receiver", nil, "ok.example.com",
 			core.ErrNilReceiver),
-		newDeleteErrorTestCase("cancelled", pool, "ok.example.com", true,
-			context.Canceled),
-		newDeleteErrorTestCase("absent name", pool, "absent.example.com", false,
+		newDeleteErrorTestCaseCancelled("cancelled", pool, "ok.example.com"),
+		newDeleteErrorTestCase("absent name", pool, "absent.example.com",
 			core.ErrNotExists),
 	)
 }
@@ -405,13 +422,24 @@ func (tc deleteCertErrorTestCase) Test(t *testing.T) {
 }
 
 func newDeleteCertErrorTestCase(caseName string, pool *certpool.CertPool,
-	cert *x509.Certificate, cancel bool, wantErr error) deleteCertErrorTestCase {
+	cert *x509.Certificate, wantErr error) deleteCertErrorTestCase {
 	return deleteCertErrorTestCase{
 		pool:     pool,
 		cert:     cert,
 		caseName: caseName,
-		wantErr:  wantErr,
-		cancel:   cancel,
+		wantErr:  mustRefusalError(wantErr, "deleteCertErrorTestCase"),
+		cancel:   false,
+	}
+}
+
+func newDeleteCertErrorTestCaseCancelled(caseName string,
+	pool *certpool.CertPool, cert *x509.Certificate) deleteCertErrorTestCase {
+	return deleteCertErrorTestCase{
+		pool:     mustNotNil(pool, "deleteCertErrorTestCase: a cancelled row needs a pool"),
+		cert:     mustNotNil(cert, "deleteCertErrorTestCase: a cancelled row needs a certificate"),
+		caseName: caseName,
+		wantErr:  context.Canceled,
+		cancel:   true,
 	}
 }
 
@@ -421,14 +449,11 @@ func deleteCertErrorTestCases(t *testing.T) []deleteCertErrorTestCase {
 	absent := mkTestLeaf(t, "absent.example.com", nil).cert
 
 	return core.S(
-		newDeleteCertErrorTestCase("invalid cert", pool, nil, false,
-			core.ErrInvalid),
-		newDeleteCertErrorTestCase("nil receiver", nil, valid, false,
+		newDeleteCertErrorTestCase("invalid cert", pool, nil, core.ErrInvalid),
+		newDeleteCertErrorTestCase("nil receiver", nil, valid,
 			core.ErrNilReceiver),
-		newDeleteCertErrorTestCase("cancelled", pool, valid, true,
-			context.Canceled),
-		newDeleteCertErrorTestCase("absent", pool, absent, false,
-			core.ErrNotExists),
+		newDeleteCertErrorTestCaseCancelled("cancelled", pool, valid),
+		newDeleteCertErrorTestCase("absent", pool, absent, core.ErrNotExists),
 	)
 }
 
