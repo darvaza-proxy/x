@@ -1,7 +1,5 @@
 package num_test
 
-// cspell:words skipcq
-
 import (
 	"encoding"
 	"encoding/json"

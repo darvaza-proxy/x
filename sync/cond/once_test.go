@@ -182,5 +182,6 @@ func TestOncePanicStack(t *testing.T) {
 // TestOnceSize pins Once at one pointer, the copy guard adding nothing.
 func TestOnceSize(t *testing.T) {
 	var once cond.Once
-	core.AssertEqual(t, unsafe.Sizeof(unsafe.Pointer(nil)), unsafe.Sizeof(once), "Once")
+	want := unsafe.Sizeof(unsafe.Pointer(nil))             // skipcq: GSC-G103
+	core.AssertEqual(t, want, unsafe.Sizeof(once), "Once") // skipcq: GSC-G103
 }

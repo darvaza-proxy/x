@@ -64,7 +64,7 @@ func barrierStateTestCases() []barrierStateTestCase {
 			func() *cond.Barrier { return &cond.Barrier{} },
 			true, true),
 		newBarrierStateTestCase("initialised",
-			func() *cond.Barrier { return cond.NewBarrier() },
+			cond.NewBarrier,
 			false, false),
 		newBarrierStateTestCase("closed",
 			func() *cond.Barrier {
@@ -180,7 +180,7 @@ func barrierCloseTestCases() []barrierCloseTestCase {
 			func() *cond.Barrier { return &cond.Barrier{} },
 			errors.ErrNotInitialised),
 		newBarrierCloseTestCase("happy path",
-			func() *cond.Barrier { return cond.NewBarrier() },
+			cond.NewBarrier,
 			nil),
 		newBarrierCloseTestCase("double close",
 			func() *cond.Barrier {
@@ -237,7 +237,7 @@ var _ core.TestCase = barrierTryAcquireTestCase{}
 func barrierTryAcquireTestCases() []barrierTryAcquireTestCase {
 	return []barrierTryAcquireTestCase{
 		newBarrierTryAcquireTestCase("fresh barrier yields token",
-			func() *cond.Barrier { return cond.NewBarrier() },
+			cond.NewBarrier,
 			true),
 		// The Barrier returned here is intentionally left in a
 		// permanently-held state: the token is received but never
@@ -588,5 +588,6 @@ func TestTokenWait(t *testing.T) {
 // copy guard adding nothing.
 func TestBarrierSize(t *testing.T) {
 	var b cond.Barrier
-	core.AssertEqual(t, 2*unsafe.Sizeof(unsafe.Pointer(nil)), unsafe.Sizeof(b), "Barrier")
+	want := 2 * unsafe.Sizeof(unsafe.Pointer(nil))         // skipcq: GSC-G103
+	core.AssertEqual(t, want, unsafe.Sizeof(b), "Barrier") // skipcq: GSC-G103
 }
