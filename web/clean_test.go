@@ -117,10 +117,11 @@ func TestClean(t *testing.T) {
 }
 
 type cleanURLTestCase struct {
-	name    string
-	in      string
-	out     string
-	wantErr bool
+	name        string
+	in          string
+	out         string
+	errContains string
+	wantErr     bool
 }
 
 func (tc cleanURLTestCase) Name() string {
@@ -131,7 +132,8 @@ func (tc cleanURLTestCase) Test(t *testing.T) {
 	s, err := web.CleanURL(tc.in)
 	core.AssertEqual(t, tc.out, s, "cleaned")
 	if tc.wantErr {
-		core.AssertError(t, err, "err expected")
+		core.AssertMustError(t, err, "err expected")
+		core.AssertContains(t, err.Error(), tc.errContains, "err")
 	} else {
 		core.AssertNoError(t, err, "err unexpected")
 	}
@@ -139,19 +141,37 @@ func (tc cleanURLTestCase) Test(t *testing.T) {
 
 func newCleanURLTestCase(name, in, out string) cleanURLTestCase {
 	return cleanURLTestCase{
-		name: name,
-		in:   in,
-		out:  out,
+		name:        name,
+		in:          in,
+		out:         out,
+		errContains: "",
+		wantErr:     false,
 	}
 }
 
-func newCleanURLErrorTestCase(name, in string) cleanURLTestCase {
-	return cleanURLTestCase{
-		name:    name,
-		in:      in,
-		out:     "",
-		wantErr: true,
+func newCleanURLErrorTestCase(name, in, errContains string) cleanURLTestCase {
+	if errContains == "" {
+		panic("newCleanURLErrorTestCase: empty errContains")
 	}
+	return cleanURLTestCase{
+		name:        name,
+		in:          in,
+		out:         "",
+		errContains: errContains,
+		wantErr:     true,
+	}
+}
+
+// newCleanURLHostErrorTestCase is a row whose input is
+// https://<hostPort>/x and whose error names hostPort.
+func newCleanURLHostErrorTestCase(name, hostPort string) cleanURLTestCase {
+	return newCleanURLErrorTestCase(name, "https://"+hostPort+"/x", hostPort)
+}
+
+// newCleanURLInputErrorTestCase is a row whose error names its
+// input whole.
+func newCleanURLInputErrorTestCase(name, in string) cleanURLTestCase {
+	return newCleanURLErrorTestCase(name, in, in)
 }
 
 func cleanURLTestCases() []cleanURLTestCase {
@@ -268,32 +288,32 @@ func cleanURLTestCases() []cleanURLTestCase {
 		newCleanURLTestCase("protocol-relative default port preserved",
 			"//example.com:80/x", "//example.com:80/x"),
 		// Error path: url.Parse rejects the input.
-		newCleanURLErrorTestCase("invalid percent escape", "%ZZ"),
+		newCleanURLErrorTestCase("invalid percent escape", "/%ZZ", "%ZZ"),
 		// Error path: SplitAddrPortASCII rejects a trailing dot.
-		newCleanURLErrorTestCase("trailing dot host rejected",
-			"https://example.com./x"),
+		newCleanURLHostErrorTestCase("trailing dot host rejected",
+			"example.com."),
 		// Error path: url.Parse accepts but SplitAddrPortASCII
 		// rejects the host shape (leading dot).
-		newCleanURLErrorTestCase("host starts with dot", "//.com/x"),
+		newCleanURLErrorTestCase("host starts with dot", "//.com/x", ".com"),
 		// Error path: url.Parse accepts but SplitAddrPortASCII
 		// rejects a name whose last label is a number.
-		newCleanURLErrorTestCase("numeric last label rejected",
-			"https://name.1/x"),
+		newCleanURLHostErrorTestCase("numeric last label rejected",
+			"name.1"),
 		// Error path: an authority with a port but no host.
-		newCleanURLErrorTestCase("missing host rejected",
+		newCleanURLInputErrorTestCase("missing host rejected",
 			"https://:443/x"),
 		// Error path: url.Parse accepts the port but it's out of
 		// the 0-65535 range; SplitAddrPortASCII rejects.
-		newCleanURLErrorTestCase("port out of range",
-			"https://example.com:99999/x"),
+		newCleanURLHostErrorTestCase("port out of range",
+			"example.com:99999"),
 		// Error path: SplitAddrPortASCII rejects a label over the
 		// 63-byte DNS limit, in Unicode as in punycode.
-		newCleanURLErrorTestCase("Unicode label too long",
-			"https://"+strings.Repeat("日", 100)+".example/x"),
+		newCleanURLHostErrorTestCase("Unicode label too long",
+			strings.Repeat("日", 100)+".example"),
 		// Error path: SplitAddrPortASCII rejects a label of 63
 		// bytes in UTF-8 whose punycode A-label exceeds the limit.
-		newCleanURLErrorTestCase("label too long after punycode",
-			"https://日本語ドメイン名例子測試網站電腦資訊伺服器.example/x"),
+		newCleanURLHostErrorTestCase("label too long after punycode",
+			"日本語ドメイン名例子測試網站電腦資訊伺服器.example"),
 	}
 }
 
