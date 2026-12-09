@@ -11,7 +11,13 @@ import (
 )
 
 // SplitHostPort splits a network address into host and port,
-// validating the host and port in the process
+// validating the host and port in the process. It returns a missing port
+// as 0, the same as port 0.
+//
+// Deprecated: Use core.SplitHostPort, which returns a valid port as a
+// string, empty when it is missing. Any other port it returns is in
+// canonical decimal form, up to 65535, so strconv.ParseUint(port, 10, 16)
+// turns it into a uint16 without an error.
 func SplitHostPort(hostport string) (string, uint16, error) {
 	host, port, err := core.SplitHostPort(hostport)
 	switch {

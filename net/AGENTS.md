@@ -15,7 +15,8 @@ For detailed API documentation and usage examples, see [README.md](README.md).
 
 - **Host:port helpers**: `SplitHostPort`, `CleanDialAddress`,
   `JoinHostPort` and `JoinAllHostPorts`, which check the hosts, and the
-  port when splitting or cleaning.
+  port when splitting or cleaning. `SplitHostPort` is deprecated in
+  favour of `core.SplitHostPort`.
 - **`Dialer`**: An interface for `DialContext`, which `*net.Dialer`
   satisfies.
 - **Aliases**: Standard types such as `Conn` and `Listener`.

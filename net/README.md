@@ -24,8 +24,6 @@ Helpers for host:port addresses, an interface for dialling, and aliases of
 standard types.
 
 ```go
-host, port, err := net.SplitHostPort("example.com:443")
-
 remote, err := net.CleanDialAddress("Example.com:443")
 
 addr, err := net.JoinHostPort("example.com", 443)
@@ -35,7 +33,9 @@ addrs, err := net.JoinAllHostPorts([]string{"example.com", "::1"},
 ```
 
 * `SplitHostPort` splits an address into its host and its port, as a
-  `uint16`, checking both.
+  `uint16`, checking both, and returns a missing port as 0. It is
+  deprecated in favour of `core.SplitHostPort`, which returns a valid
+  port as a string, empty when it is missing.
 * `CleanDialAddress` checks an address to dial, refusing one with no port
   or port 0, and returns it normalised.
 * `JoinHostPort` joins a host and a port, checking the host.
