@@ -230,6 +230,8 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"ws://example.com:80/x", "ws://example.com/x"),
 		newCleanURLTestCase("wss default port stripped",
 			"wss://example.com:443/x", "wss://example.com/x"),
+		newCleanURLTestCase("ftp default port stripped",
+			"ftp://example.com:21/x", "ftp://example.com/x"),
 		newCleanURLTestCase("IPv4 default port stripped",
 			"http://192.168.1.1:80/x", "http://192.168.1.1/x"),
 		newCleanURLTestCase("IPv4 non-default port preserved",
@@ -335,6 +337,12 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https:/x"),
 		newCleanURLInputErrorTestCase("opaque reference rejected",
 			"https:x"),
+		newCleanURLInputErrorTestCase("ftp empty authority rejected",
+			"ftp:///x"),
+		newCleanURLInputErrorTestCase("ftp path after scheme rejected",
+			"ftp:/x"),
+		newCleanURLInputErrorTestCase("ftp opaque reference rejected",
+			"ftp:x"),
 		// Error path: an IPv6 address needs brackets in a URL
 		// authority; net/url reads the text after the last ":" as
 		// the port.

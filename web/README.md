@@ -61,13 +61,13 @@ Three helpers normalise URL paths and references:
   host (lowercased, IDN labels converted to ASCII punycode, IPv6
   canonicalised) and strips an empty port, or the default
   port when it matches the scheme (`http`/`ws` → 80,
-  `https`/`wss` → 443); the scheme passes through verbatim and
-  the path is reduced through `Clean`. Leading rooted `/..` is
-  silently stripped — `CleanURL` mirrors browser URL clamping
-  rather than signalling escape attempts. Returns a non-nil
-  error when the input is not a valid URL, its host or port is
-  invalid, the URL names no host under a scheme with a known
-  default port, or the authority holds more than one `:`
+  `https`/`wss` → 443, `ftp` → 21); the scheme passes through
+  verbatim and the path is reduced through `Clean`. Leading
+  rooted `/..` is silently stripped — `CleanURL` mirrors browser
+  URL clamping rather than signalling escape attempts. Returns a
+  non-nil error when the input is not a valid URL, its host or
+  port is invalid, the URL names no host under a scheme with a
+  known default port, or the authority holds more than one `:`
   outside brackets, has a colon or an `@` but no host, or has
   port 0. `CleanURL` changes how `s` is written, not where it
   points: `https://evil.com/foo` comes back as it is. When `s`

@@ -72,8 +72,8 @@ func Clean(path string) (string, bool) {
 // CleanURL normalises a URL reference. The host is validated and
 // put in its canonical ASCII form through core.SplitAddrPortASCII,
 // and its port stripped when it is empty or matches the scheme's
-// known default (http/ws → 80, https/wss → 443). Scheme is
-// preserved verbatim; the path is reduced through Clean.
+// known default (http/ws → 80, https/wss → 443, ftp → 21). Scheme
+// is preserved verbatim; the path is reduced through Clean.
 //
 // Leading rooted /.. is silently stripped from the path —
 // browser URL resolution clamps /.. at root, and CleanURL
@@ -228,6 +228,8 @@ func defaultPortFor(scheme string) string {
 		return "80"
 	case "https", "wss":
 		return "443"
+	case "ftp":
+		return "21"
 	default:
 		// a scheme with no known default port
 		return ""
