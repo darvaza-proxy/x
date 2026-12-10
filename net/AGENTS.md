@@ -13,8 +13,9 @@ For detailed API documentation and usage examples, see [README.md](README.md).
 
 ### Root Package
 
-- **Host:port helpers**: `SplitHostPort`, `JoinHostPort` and
-  `JoinAllHostPorts`, which check the hosts, and the port when splitting.
+- **Host:port helpers**: `SplitHostPort`, `CleanDialAddress`,
+  `JoinHostPort` and `JoinAllHostPorts`, which check the hosts, and the
+  port when splitting or cleaning.
 - **`Dialer`**: An interface for `DialContext`, which `*net.Dialer`
   satisfies.
 - **Aliases**: Standard types such as `Conn` and `Listener`.

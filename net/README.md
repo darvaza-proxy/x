@@ -26,6 +26,8 @@ standard types.
 ```go
 host, port, err := net.SplitHostPort("example.com:443")
 
+remote, err := net.CleanDialAddress("Example.com:443")
+
 addr, err := net.JoinHostPort("example.com", 443)
 
 addrs, err := net.JoinAllHostPorts([]string{"example.com", "::1"},
@@ -34,6 +36,8 @@ addrs, err := net.JoinAllHostPorts([]string{"example.com", "::1"},
 
 * `SplitHostPort` splits an address into its host and its port, as a
   `uint16`, checking both.
+* `CleanDialAddress` checks an address to dial, refusing one with no port
+  or port 0, and returns it normalised.
 * `JoinHostPort` joins a host and a port, checking the host.
 * `JoinAllHostPorts` joins every host with every port.
 * `Dialer` is an interface for `DialContext`, which `*net.Dialer`

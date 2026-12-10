@@ -12,6 +12,7 @@ import (
 
 var (
 	_ core.TestCase = splitHostPortTestCase{}
+	_ core.TestCase = cleanDialAddressTestCase{}
 	_ core.TestCase = joinHostPortTestCase{}
 	_ core.TestCase = joinAllHostPortsTestCase{}
 )
@@ -105,6 +106,103 @@ func splitHostPortTestCases() []core.TestCase {
 
 func TestSplitHostPort(t *testing.T) {
 	core.RunTestCases(t, splitHostPortTestCases())
+}
+
+type cleanDialAddressTestCase struct {
+	name     string
+	hostPort string
+	out      string
+}
+
+func (tc cleanDialAddressTestCase) Name() string {
+	return tc.name
+}
+
+// wantErr tells whether the row expects an error. A cleaned address has
+// at least ":port", so a row with an empty out expects one.
+func (tc cleanDialAddressTestCase) wantErr() bool {
+	return tc.out == ""
+}
+
+func (tc cleanDialAddressTestCase) Test(t *testing.T) {
+	out, err := net.CleanDialAddress(tc.hostPort)
+	if tc.wantErr() {
+		assertAddrError(t, err, tc.hostPort)
+	} else {
+		core.AssertNoError(t, err, "error")
+	}
+	core.AssertEqual(t, tc.out, out, "cleaned")
+}
+
+func newCleanDialAddressTestCase(name, hostPort, out string) cleanDialAddressTestCase {
+	return cleanDialAddressTestCase{
+		name:     name,
+		hostPort: hostPort,
+		out:      mustNotZero(out, "cleanDialAddressTestCase: every accepted row must state what it cleans to"),
+	}
+}
+
+func newCleanDialAddressTestCaseRefused(name, hostPort string) cleanDialAddressTestCase {
+	return cleanDialAddressTestCase{
+		name:     name,
+		hostPort: hostPort,
+		out:      "",
+	}
+}
+
+func cleanDialAddressTestCases() []core.TestCase {
+	return []core.TestCase{
+		// A name comes back in its ASCII form, an IP address in its
+		// canonical text, and the port in decimal without padding.
+		newCleanDialAddressTestCase("name and port", "name:80", "name:80"),
+		newCleanDialAddressTestCase("uppercase name", "Example.COM:80", "example.com:80"),
+		newCleanDialAddressTestCase("international name", "Hello.世界:80", "hello.xn--rhqv96g:80"),
+		newCleanDialAddressTestCase("padded port", "name:0080", "name:80"),
+		newCleanDialAddressTestCase("full-width IPv4", "１２７。０。０。１:80", "127.0.0.1:80"),
+		newCleanDialAddressTestCase("IPv4", "192.0.2.1:80", "192.0.2.1:80"),
+		newCleanDialAddressTestCase("IPv6", "[::1]:80", "[::1]:80"),
+		newCleanDialAddressTestCase("non-canonical IPv6", "[2001:DB8:0::1]:80", "[2001:db8::1]:80"),
+		newCleanDialAddressTestCase("IPv6 with zone", "[fe80::1%eth0]:80", "[fe80::1%eth0]:80"),
+
+		// An IPv4-mapped address without a zone comes back as the IPv4
+		// address it wraps; one with a zone keeps it.
+		newCleanDialAddressTestCase("IPv4-mapped", "[::ffff:192.0.2.1]:80", "192.0.2.1:80"),
+		newCleanDialAddressTestCase("IPv4-mapped with zone", "[::ffff:192.0.2.1%eth0]:80",
+			"[::ffff:192.0.2.1%eth0]:80"),
+
+		// The split takes brackets around any host.
+		newCleanDialAddressTestCase("bracketed IPv4", "[192.0.2.1]:80", "192.0.2.1:80"),
+
+		// The split refuses an IPv4 address with a zone, and a name with
+		// a trailing dot.
+		newCleanDialAddressTestCaseRefused("IPv4 with zone", "192.0.2.1%eth0:80"),
+		newCleanDialAddressTestCaseRefused("trailing dot", "example.com.:80"),
+
+		// An empty or unspecified host, which dials the local system.
+		newCleanDialAddressTestCase("port only", ":80", ":80"),
+		newCleanDialAddressTestCase("unspecified IPv4", "0.0.0.0:80", "0.0.0.0:80"),
+		newCleanDialAddressTestCase("unspecified IPv4 short", "0:80", "0.0.0.0:80"),
+		newCleanDialAddressTestCase("unspecified IPv6", "[::]:80", "[::]:80"),
+		newCleanDialAddressTestCase("unspecified IPv6 with zone", "[::%eth0]:80", "[::%eth0]:80"),
+		newCleanDialAddressTestCase("unspecified IPv4-mapped", "[::ffff:0.0.0.0]:80", "0.0.0.0:80"),
+
+		// Refused.
+		newCleanDialAddressTestCaseRefused("name without port", "name"),
+		newCleanDialAddressTestCaseRefused("IPv6 without port", "[::1]"),
+		newCleanDialAddressTestCaseRefused("IPv6 without brackets", "::1"),
+		newCleanDialAddressTestCaseRefused("port 0", "name:0"),
+		newCleanDialAddressTestCaseRefused("padded port 0", "name:00"),
+		newCleanDialAddressTestCaseRefused("port 0 only", ":0"),
+		newCleanDialAddressTestCaseRefused("empty port", "name:"),
+		newCleanDialAddressTestCaseRefused("port out of range", "name:65536"),
+		newCleanDialAddressTestCaseRefused("named port", "name:http"),
+		newCleanDialAddressTestCaseRefused("space", "bad name:80"),
+		newCleanDialAddressTestCaseRefused("empty", ""),
+	}
+}
+
+func TestCleanDialAddress(t *testing.T) {
+	core.RunTestCases(t, cleanDialAddressTestCases())
 }
 
 type joinHostPortTestCase struct {
