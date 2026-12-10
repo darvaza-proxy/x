@@ -3,12 +3,9 @@
 package net
 
 import (
-	"fmt"
 	"net"
 	"net/netip"
 	"strconv"
-
-	"golang.org/x/net/idna"
 
 	"darvaza.org/core"
 )
@@ -74,46 +71,58 @@ func addrErr(addr, why string) error {
 	return &net.AddrError{Err: why, Addr: addr}
 }
 
-// JoinHostPort combines a given host address and a port, validating
-// the provided IP address or name in the process
+// JoinHostPort checks a host through core.SplitAddrPortASCII and joins
+// it with a port. A name joins in its ASCII form, mapped through UTS 46
+// with any label outside ASCII in punycode, and an IP address in its
+// canonical text, an IPv4-mapped IPv6 address without a zone as the IPv4
+// address it wraps. An empty host is kept, an unspecified address keeps
+// its family, and a host the split refuses, or one carrying a port of
+// its own, is refused.
 func JoinHostPort(host string, port uint16) (string, error) {
 	host, err := stringifyAddr(host)
 	if err != nil {
 		return "", err
 	}
 
-	return fmt.Sprintf("%s:%v", host, port), nil
+	return doJoinHostPort(host, port), nil
 }
 
-func stringifyAddr(host string) (string, error) {
-	addr, err := core.ParseAddr(host)
-	if err == nil {
-		// IP Address
-		switch {
-		case addr.IsUnspecified():
-			host = ""
-		case addr.Is6():
-			host = fmt.Sprintf("[%s]", addr.String())
-		default:
-			// IPv4
-			host = addr.String()
-		}
+// doJoinHostPort joins a host stringifyAddr returned and a port.
+func doJoinHostPort(host string, port uint16) string {
+	return net.JoinHostPort(host, strconv.FormatUint(uint64(port), 10))
+}
 
-		return host, nil
+// stringifyAddr checks a host to join with a port through
+// core.SplitAddrPortASCII, and returns it without brackets: a name in
+// its ASCII form, and an IP address in its canonical text, unmapped by
+// unmapAddr. An empty host is kept, and a host carrying a port is
+// refused.
+func stringifyAddr(host string) (string, error) {
+	if host == "" {
+		// empty host, kept
+		return "", nil
 	}
 
-	s, err := idna.ToASCII(host)
-	if err == nil {
-		// good name
+	addr, s, port, err := core.SplitAddrPortASCII(host)
+	switch {
+	case err != nil:
+		// bad host
+		return "", err
+	case port != "":
+		// a port where the host goes
+		return "", addrErr(host, "unexpected port")
+	case addr.IsValid():
+		// IP address
+		return unmapAddr(addr).String(), nil
+	default:
+		// name
 		return s, nil
 	}
-
-	// invalid host
-	return "", err
 }
 
-// JoinAllHostPorts combines a list of addresses and a list of ports, validating
-// the provided IP addresses or name in the process
+// JoinAllHostPorts checks and normalises every host, and joins each with
+// every port, host by host. It stops at the first host refused, and
+// returns the addresses joined before it with the error.
 func JoinAllHostPorts(addresses []string, ports []uint16) ([]string, error) {
 	var out []string
 
@@ -124,7 +133,7 @@ func JoinAllHostPorts(addresses []string, ports []uint16) ([]string, error) {
 		}
 
 		for _, p := range ports {
-			out = append(out, fmt.Sprintf("%s:%v", addr, p))
+			out = append(out, doJoinHostPort(addr, p))
 		}
 	}
 

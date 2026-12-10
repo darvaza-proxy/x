@@ -225,7 +225,7 @@ func (tc joinHostPortTestCase) wantErr() bool {
 func (tc joinHostPortTestCase) Test(t *testing.T) {
 	out, err := net.JoinHostPort(tc.host, tc.port)
 	if tc.wantErr() {
-		core.AssertError(t, err, "error")
+		assertAddrError(t, err, tc.host)
 	} else {
 		core.AssertNoError(t, err, "error")
 	}
@@ -265,7 +265,8 @@ func joinHostPortTestCases() []core.TestCase {
 		newJoinHostPortTestCase("name and port", "name", 1234, "name:1234"),
 		newJoinHostPortTestCase("name and port 0", "name", 0, "name:0"),
 
-		// A name joins in its ASCII form.
+		// A name joins in its canonical ASCII form.
+		newJoinHostPortTestCase("uppercase name", "Example.COM", 80, "example.com:80"),
 		newJoinHostPortTestCase("international name", "hello.世界", 80, "hello.xn--rhqv96g:80"),
 
 		// Addresses.
@@ -273,14 +274,38 @@ func joinHostPortTestCases() []core.TestCase {
 		newJoinHostPortTestCase("IPv6", "::1", 1234, "[::1]:1234"),
 		newJoinHostPortTestCase("non-canonical IPv6", "2001:DB8:0::1", 80, "[2001:db8::1]:80"),
 		newJoinHostPortTestCase("IPv6 with zone", "fe80::1%eth0", 80, "[fe80::1%eth0]:80"),
+
+		// An IPv4-mapped address without a zone joins as the IPv4
+		// address it wraps; one with a zone keeps it.
+		newJoinHostPortTestCase("IPv4-mapped", "::ffff:192.0.2.1", 80, "192.0.2.1:80"),
 		newJoinHostPortTestCase("IPv4-mapped with zone", "::ffff:192.0.2.1%eth0", 80,
 			"[::ffff:192.0.2.1%eth0]:80"),
+
+		// The split takes brackets around any host.
+		newJoinHostPortTestCase("bracketed IPv6", "[::1]", 80, "[::1]:80"),
+		newJoinHostPortTestCase("bracketed IPv4", "[192.0.2.1]", 80, "192.0.2.1:80"),
+
+		// An unspecified address keeps its family.
+		newJoinHostPortTestCase("unspecified IPv4", "0.0.0.0", 6060, "0.0.0.0:6060"),
+		newJoinHostPortTestCase("unspecified IPv4 short", "0", 6060, "0.0.0.0:6060"),
+		newJoinHostPortTestCase("unspecified IPv6", "::", 6060, "[::]:6060"),
+		newJoinHostPortTestCase("unspecified IPv4-mapped", "::ffff:0.0.0.0", 6060, "0.0.0.0:6060"),
+		newJoinHostPortTestCase("unspecified IPv6 with zone", "::%eth0", 6060, "[::%eth0]:6060"),
+		newJoinHostPortTestCase("unspecified IPv4 and port 0", "0", 0, "0.0.0.0:0"),
 
 		// An empty host joins as the port alone.
 		newJoinHostPortTestCase("empty host", "", 6060, ":6060"),
 
 		// Refused.
+		newJoinHostPortTestCaseRefused("unclosed bracket", "[::1", 80),
+		newJoinHostPortTestCaseRefused("space", "bad name", 80),
+		newJoinHostPortTestCaseRefused("numeric last label", "name.1", 80),
+		newJoinHostPortTestCaseRefused("invalid punycode", "xn--a.name", 80),
 		newJoinHostPortTestCaseRefused("punycode of an ASCII label", "xn--ab-.name", 80),
+		newJoinHostPortTestCaseRefused("IPv4 with zone", "192.0.2.1%eth0", 80),
+		newJoinHostPortTestCaseRefused("trailing dot", "example.com.", 80),
+		newJoinHostPortTestCaseRefused("host with another port", "name:8080", 80),
+		newJoinHostPortTestCaseRefused("host with the same port", "name:8080", 8080),
 	}
 }
 
@@ -290,10 +315,10 @@ func TestJoinHostPort(t *testing.T) {
 
 type joinAllHostPortsTestCase struct {
 	name      string
+	refused   string
 	addresses []string
 	ports     []uint16
 	out       []string
-	wantErr   bool
 }
 
 func (tc joinAllHostPortsTestCase) Name() string {
@@ -302,8 +327,9 @@ func (tc joinAllHostPortsTestCase) Name() string {
 
 func (tc joinAllHostPortsTestCase) Test(t *testing.T) {
 	out, err := net.JoinAllHostPorts(tc.addresses, tc.ports)
-	if tc.wantErr {
-		core.AssertError(t, err, "error")
+	if tc.refused != "" {
+		// a row naming the address refused expects an error
+		assertAddrError(t, err, tc.refused)
 	} else {
 		core.AssertNoError(t, err, "error")
 	}
@@ -314,24 +340,24 @@ func newJoinAllHostPortsTestCase(name string, addresses []string, ports []uint16
 	out []string) joinAllHostPortsTestCase {
 	return joinAllHostPortsTestCase{
 		name:      name,
+		refused:   "",
 		addresses: addresses,
 		ports:     ports,
 		out:       out,
-		wantErr:   false,
 	}
 }
 
-// newJoinAllHostPortsTestCaseRefused takes the host:port pairs joined
-// before the refused address, which JoinAllHostPorts returns with the
-// error.
+// newJoinAllHostPortsTestCaseRefused takes the address refused, and the
+// host:port pairs joined before it, which JoinAllHostPorts returns with
+// the error.
 func newJoinAllHostPortsTestCaseRefused(name string, addresses []string, ports []uint16,
-	out []string) joinAllHostPortsTestCase {
+	refused string, out []string) joinAllHostPortsTestCase {
 	return joinAllHostPortsTestCase{
 		name:      name,
+		refused:   mustNotZero(refused, "joinAllHostPortsTestCase: every refused row must name the address refused"),
 		addresses: addresses,
 		ports:     ports,
 		out:       out,
-		wantErr:   true,
 	}
 }
 
@@ -342,14 +368,14 @@ func joinAllHostPortsTestCases() []core.TestCase {
 			core.S("name:80", "name:443", "[::1]:80", "[::1]:443")),
 		newJoinAllHostPortsTestCaseRefused("refused after a joined address",
 			core.S("name", "xn--ab-.name", "::1"), core.S[uint16](80),
-			core.S("name:80")),
+			"xn--ab-.name", core.S("name:80")),
 		newJoinAllHostPortsTestCaseRefused("first address refused",
 			core.S("xn--ab-.name", "name"), core.S[uint16](80),
-			nil),
+			"xn--ab-.name", nil),
 		// Every address is checked, with no ports to join it with.
 		newJoinAllHostPortsTestCaseRefused("refused with no ports",
 			core.S("name", "xn--ab-.name"), core.S[uint16](),
-			nil),
+			"xn--ab-.name", nil),
 	}
 }
 
