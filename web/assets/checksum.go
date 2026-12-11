@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"io"
 
-	"lukechampine.com/blake3"
+	"github.com/zeebo/blake3"
 )
 
 // BLAKE3SumFile calculates a BLAKE3-256 checksum for the file.

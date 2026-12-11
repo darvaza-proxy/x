@@ -137,12 +137,12 @@ Cache-Control duration conventions:
 
 * [`darvaza.org/core`][core-link]: Core utilities.
 * [`darvaza.org/x/fs`][fs-link]: File system utilities.
-* [`lukechampine.com/blake3`][blake3-link]: Asset checksums.
+* [`github.com/zeebo/blake3`][blake3-link]: Asset checksums.
 * Standard library (net/http, encoding/json, mime).
 
 [core-link]: https://pkg.go.dev/darvaza.org/core
 [fs-link]: https://pkg.go.dev/darvaza.org/x/fs
-[blake3-link]: https://pkg.go.dev/lukechampine.com/blake3
+[blake3-link]: https://pkg.go.dev/github.com/zeebo/blake3
 
 ## Development
 
