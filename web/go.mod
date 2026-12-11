@@ -7,7 +7,7 @@ require (
 	darvaza.org/x/fs v0.8.1
 )
 
-require lukechampine.com/blake3 v1.4.1
+require lukechampine.com/blake3 v1.5.3
 
 require (
 	github.com/gobwas/glob v1.0.0 // indirect
