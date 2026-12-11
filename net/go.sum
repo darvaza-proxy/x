@@ -6,8 +6,8 @@ darvaza.org/slog/handlers/discard v0.8.0 h1:H3O0IWdsddPBYbk4r7KQFlEpeZWFh44+r4uW
 darvaza.org/slog/handlers/discard v0.8.0/go.mod h1:8iBKzh6I3/hzDEbBQtMl15onsU7TwV/SvuXk0BLT7Bw=
 darvaza.org/x/fs v0.8.1 h1:aYnZxMKS7+8fepuyY6apEBnPNcpEl88zvmzcMKorNNk=
 darvaza.org/x/fs v0.8.1/go.mod h1:z0ygpFjBeqj6DdIQuRM0xu1ZPUaktV2Iz7yvuyroO+k=
-darvaza.org/x/sync v0.6.1 h1:E8OjNOG6gCnmPFqk83b67lD14KehNnnHT5d+dA6hQOM=
-darvaza.org/x/sync v0.6.1/go.mod h1:28nyxb83vcmSmlCBH+/tCqBSyDjCkt39CJBoIlhOP6c=
+darvaza.org/x/sync v0.6.2 h1:xTZqH3c+xcax442Iw/y/j3lY8CK5jJZbg/JpExgM6zg=
+darvaza.org/x/sync v0.6.2/go.mod h1:FLMQuoXXt0T8KGbztb6UbdA693vjHE6xJaHok6n2aWM=
 github.com/amery/defaults v0.1.0 h1:4AhTgLUnj8BPjVRBzg4+/cSCwPWPT6+yWCM4rD6Feyc=
 github.com/amery/defaults v0.1.0/go.mod h1:duOYkvd60q8XOL1+vdSHx5ABTGDMU2iFKr5xJnMEpBk=
 github.com/gobwas/glob v1.0.0 h1:p+FKbLEIsK1yZ39/OINwFvqNb5oyPY4H8xcy6uYu8dg=
