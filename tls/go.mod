@@ -6,7 +6,7 @@ require (
 	darvaza.org/core v0.23.4
 	darvaza.org/slog v0.11.0
 	darvaza.org/x/container v0.5.1
-	darvaza.org/x/sync v0.6.1
+	darvaza.org/x/sync v0.6.2
 )
 
 require (
