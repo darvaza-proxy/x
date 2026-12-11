@@ -248,7 +248,7 @@ if err != nil {
 
 - `darvaza.org/core`: Core utilities.
 - `darvaza.org/x/fs`: File system utilities.
-- `lukechampine.com/blake3`: Asset checksums.
+- `github.com/zeebo/blake3`: Asset checksums.
 - Standard library (net/http, encoding/json, mime).
 
 ## See Also
