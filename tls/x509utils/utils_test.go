@@ -131,9 +131,9 @@ func publicKeyFromCertificateTestCases(
 		dns: core.S("utils.example.com")}.build(t)
 
 	return core.S(
-		newPublicKeyFromCertificateTestCase("ECDSA cert", leaf.cert,
+		newPublicKeyFromCertificateTestCase("ECDSA certificate", leaf.cert,
 			leaf.cert.PublicKey),
-		newPublicKeyFromCertificateTestCaseRefused("nil cert", nil),
+		newPublicKeyFromCertificateTestCaseRefused("nil certificate", nil),
 		newPublicKeyFromCertificateTestCaseRefused("nil public key",
 			&x509.Certificate{}),
 		// a public key without Equal fails the assertion.

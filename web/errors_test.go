@@ -22,8 +22,7 @@ var (
 // web.NewStatusFound: args formatting, CleanURL normalisation
 // and Location header wiring. wantErr selects between the
 // success path (302, Location set) and the error path where
-// CleanURL rejects via url.Parse, core.SplitHostPort or the
-// DNS label-length check — caller asked for 302, factory
+// CleanURL rejects the dest: caller asked for 302, factory
 // wraps the failure as a 500.
 type redirectTestCase struct {
 	name    string
@@ -110,15 +109,26 @@ func redirectTestCases() []redirectTestCase {
 		// the failure as a 500 rather than emit a broken
 		// Location.
 		newRedirectErrorTestCase("invalid percent escape", "%ZZ"),
-		// SplitHostPort rejects the host shape — same 500 path
-		// as the url.Parse branch, different trigger.
+		// SplitAddrPortASCII rejects the host shape: same 500
+		// path as the url.Parse branch, different trigger.
 		newRedirectErrorTestCase("host starts with dot", "//.com/x"),
+		// SplitAddrPortASCII rejects a port out of range.
 		newRedirectErrorTestCase("port out of range",
 			"https://example.com:99999/x"),
-		// DNS label-length check rejects labels over 63 bytes
-		// — the third CleanURL error source.
+		// CleanURL refuses port 0.
+		newRedirectErrorTestCase("port 0", "https://example.com:0/x"),
+		// SplitAddrPortASCII rejects labels over 63 bytes.
 		newRedirectErrorTestCase("DNS label too long",
 			"https://"+strings.Repeat("a", 64)+".example.com/x"),
+		// CleanURL refuses an authority with a port but no host.
+		newRedirectErrorTestCase("missing host", "https://:443/x"),
+		// CleanURL refuses an authority with an "@" but no host.
+		newRedirectErrorTestCase("userinfo without host",
+			"https://user@/x"),
+		// CleanURL refuses a URL naming no host under a scheme with
+		// a known default port.
+		newRedirectErrorTestCase("empty authority", "https:///x"),
+		newRedirectErrorTestCase("path after scheme", "https:/x"),
 	}
 }
 

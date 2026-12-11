@@ -26,9 +26,9 @@ func TestHashProducers(t *testing.T) {
 	spki, ok := certpool.HashSubjectPublicKey(leaf.cert)
 	core.AssertMustTrue(t, ok, "hash spki")
 
-	core.AssertFalse(t, cert.Equal(subject), "cert vs subject differ")
-	core.AssertFalse(t, subject.Equal(issuer), "subject vs issuer differ")
-	core.AssertFalse(t, cert.Equal(spki), "cert vs spki differ")
+	core.AssertFalse(t, cert.Equal(subject), "cert and subject differ")
+	core.AssertFalse(t, subject.Equal(issuer), "subject and issuer differ")
+	core.AssertFalse(t, cert.Equal(spki), "cert and spki differ")
 	core.AssertEqual(t, subject, certpool.Sum(leaf.cert.RawSubject), "subject")
 
 	assertHashMiss(t, invalid)
@@ -77,7 +77,7 @@ func TestHashEqualAndZero(t *testing.T) {
 	core.AssertFalse(t, h.IsZero(), "non-zero")
 	core.AssertTrue(t, certpool.Hash{}.IsZero(), "zero value")
 
-	core.AssertTrue(t, h.EqualCert(leaf.cert), "matches own cert")
-	core.AssertFalse(t, h.EqualCert(other.cert), "rejects other cert")
+	core.AssertTrue(t, h.EqualCert(leaf.cert), "matches own certificate")
+	core.AssertFalse(t, h.EqualCert(other.cert), "rejects other certificate")
 	core.AssertFalse(t, h.EqualCert(&x509.Certificate{}), "rejects invalid")
 }

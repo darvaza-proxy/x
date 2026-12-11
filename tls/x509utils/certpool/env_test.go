@@ -64,7 +64,7 @@ func TestNewFromEnvFnSuccess(t *testing.T) {
 	pool, err := certpool.NewFromEnvFn(getEnv, "VAR")
 	core.AssertMustNoError(t, err, "from env fn")
 	core.AssertMustNotNil(t, pool, "pool")
-	core.AssertEqual(t, 1, pool.Count(), "one cert")
+	core.AssertEqual(t, 1, pool.Count(), "one certificate")
 }
 
 // TestNewFromEnv confirms NewFromEnv reads the process environment: a set
@@ -75,7 +75,7 @@ func TestNewFromEnv(t *testing.T) {
 
 	pool, err := certpool.NewFromEnv("CERTPOOL_TEST_PEM")
 	core.AssertMustNoError(t, err, "from env")
-	core.AssertEqual(t, 1, pool.Count(), "one cert")
+	core.AssertEqual(t, 1, pool.Count(), "one certificate")
 
 	// an empty value counts as absent; set it explicitly so the assertion
 	// does not depend on the ambient environment.
@@ -92,10 +92,10 @@ func TestNewFromStrings(t *testing.T) {
 
 	pool, err := certpool.NewFromStrings(string(certPEM(t, one.cert, two.cert)))
 	core.AssertMustNoError(t, err, "from strings")
-	core.AssertEqual(t, 2, pool.Count(), "two certs")
+	core.AssertEqual(t, 2, pool.Count(), "two certificates")
 
 	// PEM that parses cleanly but holds no certificate (only a key) leaves the
 	// pool empty, which reports ErrNoCertificatesFound.
 	_, err = certpool.NewFromStrings(string(keyPEM(t, one)))
-	core.AssertErrorIs(t, err, certpool.ErrNoCertificatesFound, "no certs")
+	core.AssertErrorIs(t, err, certpool.ErrNoCertificatesFound, "no certificates")
 }

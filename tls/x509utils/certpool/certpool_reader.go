@@ -15,10 +15,10 @@ func (s *CertPool) Get(ctx context.Context, name string) (*x509.Certificate, err
 		return nil, core.ErrNilReceiver
 	}
 
-	sn, ok := x509utils.SanitizeName(name)
+	sn, ok := x509utils.NameAsKey(name)
 	if !ok {
 		// bad name
-		return nil, core.Wrap(core.ErrInvalid, name)
+		return nil, core.Wrapf(core.ErrInvalid, "name: %q", name)
 	}
 
 	if err := ctx.Err(); err != nil {

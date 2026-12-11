@@ -6,21 +6,12 @@ import (
 )
 
 func (s *CertPool) getListForName(name string) *list.List[*certPoolEntry] {
-	if l, ok := s.names[name]; ok {
-		return l
-	}
-
-	if ip, ok := x509utils.NameAsIP(name); ok {
-		if l, ok := s.names[ip]; ok {
-			return l
-		}
-	}
-	return nil
+	return s.names[name]
 }
 
 func (s *CertPool) getListForSuffix(name string) *list.List[*certPoolEntry] {
 	if name[0] == '[' {
-		// skip IP Addresses
+		// skip IP addresses
 		return nil
 	}
 

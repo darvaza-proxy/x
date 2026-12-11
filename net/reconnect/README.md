@@ -275,7 +275,11 @@ func (cfg *Config) ExportDialer() net.Dialer
 ```go
 // ParseRemote determines network type and address from a remote string.
 // Returns (network, address, error) where network is reconnect.NetworkTCP or
-// reconnect.NetworkUnix.
+// reconnect.NetworkUnix. A TCP address comes back normalised: a name in its
+// ASCII form, an IP address in its canonical text, an IPv4-mapped IPv6
+// address without a zone as the IPv4 address it wraps, and the port in
+// decimal without padding. An empty or unspecified host is accepted, and
+// dials the local system.
 func ParseRemote(remote string) (network, address string, err error)
 
 // ValidateRemote validates a remote address for TCP or Unix socket connection.

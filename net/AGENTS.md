@@ -13,8 +13,10 @@ For detailed API documentation and usage examples, see [README.md](README.md).
 
 ### Root Package
 
-- **Host:port helpers**: `SplitHostPort`, `JoinHostPort` and
-  `JoinAllHostPorts`, which check the hosts, and the port when splitting.
+- **Host:port helpers**: `SplitHostPort`, `CleanDialAddress`,
+  `JoinHostPort` and `JoinAllHostPorts`, which check the hosts, and the
+  port when splitting or cleaning. `SplitHostPort` is deprecated in
+  favour of `core.SplitHostPort`.
 - **`Dialer`**: An interface for `DialContext`, which `*net.Dialer`
   satisfies.
 - **Aliases**: Standard types such as `Conn` and `Listener`.
@@ -186,7 +188,6 @@ client, err := reconnect.New(cfg)
 - `darvaza.org/x/fs`: File system utilities.
 - `darvaza.org/x/sync`: Synchronisation primitives.
 - `github.com/amery/defaults`: Struct default values.
-- `golang.org/x/net`: IDNA host name conversion.
 - `golang.org/x/sys`: Platform socket control.
 - Standard library (net, syscall, context).
 

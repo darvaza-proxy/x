@@ -11,7 +11,11 @@ import (
 	"darvaza.org/x/web"
 )
 
-var _ core.TestCase = cleanTestCase{}
+var (
+	_ core.TestCase = cleanTestCase{}
+	_ core.TestCase = cleanURLTestCase{}
+	_ core.TestCase = cleanURLPasswordTestCase{}
+)
 
 type cleanTestCase struct {
 	name string
@@ -112,13 +116,12 @@ func TestClean(t *testing.T) {
 	core.RunTestCases(t, cleanTestCases())
 }
 
-var _ core.TestCase = cleanURLTestCase{}
-
 type cleanURLTestCase struct {
-	name    string
-	in      string
-	out     string
-	wantErr bool
+	name        string
+	in          string
+	out         string
+	errContains string
+	wantErr     bool
 }
 
 func (tc cleanURLTestCase) Name() string {
@@ -129,7 +132,8 @@ func (tc cleanURLTestCase) Test(t *testing.T) {
 	s, err := web.CleanURL(tc.in)
 	core.AssertEqual(t, tc.out, s, "cleaned")
 	if tc.wantErr {
-		core.AssertError(t, err, "err expected")
+		core.AssertMustError(t, err, "err expected")
+		core.AssertContains(t, err.Error(), tc.errContains, "err")
 	} else {
 		core.AssertNoError(t, err, "err unexpected")
 	}
@@ -137,19 +141,37 @@ func (tc cleanURLTestCase) Test(t *testing.T) {
 
 func newCleanURLTestCase(name, in, out string) cleanURLTestCase {
 	return cleanURLTestCase{
-		name: name,
-		in:   in,
-		out:  out,
+		name:        name,
+		in:          in,
+		out:         out,
+		errContains: "",
+		wantErr:     false,
 	}
 }
 
-func newCleanURLErrorTestCase(name, in string) cleanURLTestCase {
-	return cleanURLTestCase{
-		name:    name,
-		in:      in,
-		out:     "",
-		wantErr: true,
+func newCleanURLErrorTestCase(name, in, errContains string) cleanURLTestCase {
+	if errContains == "" {
+		panic("newCleanURLErrorTestCase: empty errContains")
 	}
+	return cleanURLTestCase{
+		name:        name,
+		in:          in,
+		out:         "",
+		errContains: errContains,
+		wantErr:     true,
+	}
+}
+
+// newCleanURLHostErrorTestCase is a row whose input is
+// https://<hostPort>/x and whose error names hostPort.
+func newCleanURLHostErrorTestCase(name, hostPort string) cleanURLTestCase {
+	return newCleanURLErrorTestCase(name, "https://"+hostPort+"/x", hostPort)
+}
+
+// newCleanURLInputErrorTestCase is a row whose error names its
+// input whole.
+func newCleanURLInputErrorTestCase(name, in string) cleanURLTestCase {
+	return newCleanURLErrorTestCase(name, in, in)
 }
 
 func cleanURLTestCases() []cleanURLTestCase {
@@ -208,6 +230,8 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"ws://example.com:80/x", "ws://example.com/x"),
 		newCleanURLTestCase("wss default port stripped",
 			"wss://example.com:443/x", "wss://example.com/x"),
+		newCleanURLTestCase("ftp default port stripped",
+			"ftp://example.com:21/x", "ftp://example.com/x"),
 		newCleanURLTestCase("IPv4 default port stripped",
 			"http://192.168.1.1:80/x", "http://192.168.1.1/x"),
 		newCleanURLTestCase("IPv4 non-default port preserved",
@@ -216,10 +240,28 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https://[::1]:443/x", "https://[::1]/x"),
 		newCleanURLTestCase("IPv6 non-default port preserved",
 			"https://[::1]:8080/x", "https://[::1]:8080/x"),
+		// An empty port, whose ":" url.Parse keeps, is dropped.
+		newCleanURLTestCase("empty port dropped",
+			"http://example.com:/x", "http://example.com/x"),
+		newCleanURLTestCase("IPv6 empty port dropped",
+			"https://[::1]:/x", "https://[::1]/x"),
+		newCleanURLTestCase("protocol-relative empty port dropped",
+			"//example.com:/x", "//example.com/x"),
 		newCleanURLTestCase("IPv6 canonicalised",
 			"https://[2001:0DB8::0001]/x", "https://[2001:db8::1]/x"),
+		// An unspecified address is kept as given.
+		newCleanURLTestCase("unspecified IPv4 preserved",
+			"https://0.0.0.0/x", "https://0.0.0.0/x"),
+		newCleanURLTestCase("unspecified IPv6 preserved",
+			"https://[::]/x", "https://[::]/x"),
 		newCleanURLTestCase("protocol-relative host lowercased",
 			"//Example.COM/x", "//example.com/x"),
+		// Labels with '_' or '--' pass through as given.
+		newCleanURLTestCase("underscore label",
+			"https://_dmarc.example.com/x",
+			"https://_dmarc.example.com/x"),
+		newCleanURLTestCase("double hyphen label",
+			"https://ab--c.example/x", "https://ab--c.example/x"),
 		// IDN normalisation: punycode / raw Unicode / mixed-case
 		// punycode all converge on lowercase punycode on output
 		// — the canonical wire form for IDN in URL hosts.
@@ -232,6 +274,10 @@ func cleanURLTestCases() []cleanURLTestCase {
 		newCleanURLTestCase("IDN raw Unicode converted to punycode",
 			"https://例子.example/x",
 			"https://xn--fsqu00a.example/x"),
+		// A host UTS 46 maps into an IP address comes back as that
+		// address.
+		newCleanURLTestCase("full-width IPv4",
+			"https://１２７．０．０．１/x", "https://127.0.0.1/x"),
 		// Userinfo round-trip: username:password should pass
 		// through untouched, host component still lowercased.
 		newCleanURLTestCase("userinfo preserved host lowercased",
@@ -250,31 +296,128 @@ func cleanURLTestCases() []cleanURLTestCase {
 			"https://example.com:80/x", "https://example.com:80/x"),
 		newCleanURLTestCase("protocol-relative default port preserved",
 			"//example.com:80/x", "//example.com:80/x"),
-		// Error path: url.Parse rejects the input — signals a
-		// server-side bug, caller routes to 500.
-		newCleanURLErrorTestCase("invalid percent escape", "%ZZ"),
-		// Error path: trailing-dot FQDN — DNS-valid but
-		// core.SplitHostPort rejects, surfaced as a malformed
-		// composition (500).
-		newCleanURLErrorTestCase("trailing dot host rejected",
-			"https://example.com./x"),
-		// Error path: url.Parse accepts but SplitHostPort rejects
-		// the host shape (leading dot). Same 500 signal.
-		newCleanURLErrorTestCase("host starts with dot", "//.com/x"),
+		// No host, under a scheme with no known default port.
+		newCleanURLTestCase("file empty authority preserved",
+			"file:///x", "file:///x"),
+		// Error path: url.Parse rejects the input.
+		newCleanURLErrorTestCase("invalid percent escape", "/%ZZ", "%ZZ"),
+		// Error path: SplitAddrPortASCII rejects a trailing dot.
+		newCleanURLHostErrorTestCase("trailing dot host rejected",
+			"example.com."),
+		// Error path: url.Parse accepts but SplitAddrPortASCII
+		// rejects the host shape (leading dot).
+		newCleanURLErrorTestCase("host starts with dot", "//.com/x", ".com"),
+		// Error path: url.Parse accepts but SplitAddrPortASCII
+		// rejects a name whose last label is a number.
+		newCleanURLHostErrorTestCase("numeric last label rejected",
+			"name.1"),
+		// Error path: an authority with a colon but no host.
+		newCleanURLInputErrorTestCase("missing host rejected",
+			"https://:443/x"),
+		newCleanURLInputErrorTestCase("colon alone rejected",
+			"https://:/x"),
+		// Error path: an authority with an "@" but no host.
+		newCleanURLInputErrorTestCase("userinfo without host rejected",
+			"https://user@/x"),
+		newCleanURLInputErrorTestCase("ftp userinfo without host rejected",
+			"ftp://user@/x"),
+		newCleanURLInputErrorTestCase("protocol-relative @ without host rejected",
+			"//@/x"),
+		// Error path: a URL naming no host under a scheme with a
+		// known default port, through an empty authority or no
+		// authority at all.
+		newCleanURLInputErrorTestCase("empty authority rejected",
+			"https:///x"),
+		newCleanURLInputErrorTestCase("ws empty authority rejected",
+			"ws:///x"),
+		newCleanURLErrorTestCase("empty authority without path rejected",
+			"https://", "https:"),
+		newCleanURLInputErrorTestCase("scheme alone rejected", "https:"),
+		newCleanURLInputErrorTestCase("path after scheme rejected",
+			"https:/x"),
+		newCleanURLInputErrorTestCase("opaque reference rejected",
+			"https:x"),
+		newCleanURLInputErrorTestCase("ftp empty authority rejected",
+			"ftp:///x"),
+		newCleanURLInputErrorTestCase("ftp path after scheme rejected",
+			"ftp:/x"),
+		newCleanURLInputErrorTestCase("ftp opaque reference rejected",
+			"ftp:x"),
+		// Error path: an IPv6 address needs brackets in a URL
+		// authority; net/url reads the text after the last ":" as
+		// the port.
+		newCleanURLInputErrorTestCase("IPv6 without brackets rejected",
+			"https://::1/x"),
+		newCleanURLInputErrorTestCase("IPv6 without brackets and a port rejected",
+			"http://2001:db8::1:8080/x"),
+		newCleanURLInputErrorTestCase("IPv6 without brackets ending in colons rejected",
+			"https://fe80::/x"),
+		// Error path: more than one ":" outside brackets, as an
+		// empty port after another ":" gives.
+		newCleanURLInputErrorTestCase("two trailing colons rejected",
+			"https://example.com::/x"),
 		// Error path: url.Parse accepts the port but it's out of
-		// the 1-65535 range; SplitHostPort rejects.
-		newCleanURLErrorTestCase("port out of range",
-			"https://example.com:99999/x"),
-		// Error path: a Unicode label long enough that its
-		// punycode A-label exceeds the 63-byte DNS limit
-		// idna.Display.ToASCII enforces but
-		// idna.Display.ToUnicode (used by core.SplitHostPort)
-		// tolerates.
-		newCleanURLErrorTestCase("label too long after punycode",
-			"https://"+strings.Repeat("日", 100)+".example/x"),
+		// the 0-65535 range; SplitAddrPortASCII rejects.
+		newCleanURLHostErrorTestCase("port out of range",
+			"example.com:99999"),
+		// Error path: url.Parse accepts port 0, which is invalid in
+		// a URL as nothing can answer it; CleanURL rejects.
+		newCleanURLHostErrorTestCase("port 0 rejected",
+			"example.com:0"),
+		newCleanURLHostErrorTestCase("padded port 0 rejected",
+			"example.com:00"),
+		// Error path: SplitAddrPortASCII rejects a label over the
+		// 63-byte DNS limit, in Unicode as in punycode.
+		newCleanURLHostErrorTestCase("Unicode label too long",
+			strings.Repeat("日", 100)+".example"),
+		// Error path: SplitAddrPortASCII rejects a label of 63
+		// bytes in UTF-8 whose punycode A-label exceeds the limit.
+		newCleanURLHostErrorTestCase("label too long after punycode",
+			"日本語ドメイン名例子測試網站電腦資訊伺服器.example"),
 	}
 }
 
 func TestCleanURL(t *testing.T) {
 	core.RunTestCases(t, cleanURLTestCases())
+}
+
+// cleanURLPasswordTestCase checks that the error of a URL CleanURL
+// refuses doesn't hold the password of the URL's userinfo.
+type cleanURLPasswordTestCase struct {
+	name     string
+	in       string
+	password string
+}
+
+func (tc cleanURLPasswordTestCase) Name() string {
+	return tc.name
+}
+
+func (tc cleanURLPasswordTestCase) Test(t *testing.T) {
+	_, err := web.CleanURL(tc.in)
+	core.AssertMustError(t, err, "error")
+	core.AssertNotContain(t, err.Error(), tc.password, "password")
+}
+
+func newCleanURLPasswordTestCase(name, in, password string) cleanURLPasswordTestCase {
+	return cleanURLPasswordTestCase{
+		name:     name,
+		in:       in,
+		password: password,
+	}
+}
+
+func cleanURLPasswordTestCases() []cleanURLPasswordTestCase {
+	return []cleanURLPasswordTestCase{
+		// CleanURL's own refusal names the URL.
+		newCleanURLPasswordTestCase("missing host",
+			"https://user:secret@:443/x", "secret"),
+		// core.SplitAddrPortASCII's refusal names the host and port.
+		newCleanURLPasswordTestCase("port out of range",
+			"https://user:secret@example.com:99999/x", "secret"),
+	}
+}
+
+func TestCleanURLPassword(t *testing.T) {
+	core.RunTestCases(t, cleanURLPasswordTestCases())
 }

@@ -8,14 +8,23 @@ import (
 	"strings"
 
 	"darvaza.org/core"
-	"golang.org/x/net/idna"
 
 	"darvaza.org/x/fs"
 )
 
-// Clean normalises a URL path. It is aimed primarily at paths
-// destined for an outbound HTTP Location header, but is usable
-// wherever a URL path needs to be reduced to a canonical form.
+// errMissingHost is the reason CleanURL gives for refusing a URL
+// naming no host.
+const errMissingHost = core.StringError("missing host")
+
+// errTooManyColons is the reason CleanURL gives for refusing a URL
+// whose authority holds more than one ":" outside brackets.
+const errTooManyColons = core.StringError("too many colons in address")
+
+// errInvalidPort is the reason CleanURL gives for refusing a URL
+// whose port is 0.
+const errInvalidPort = core.StringError("invalid port")
+
+// Clean normalises a URL path.
 //
 // Backslashes are replaced with forward slashes before reduction
 // (matching WHATWG URL-path normalisation); the path is then
@@ -60,39 +69,49 @@ func Clean(path string) (string, bool) {
 	return cleaned, ok
 }
 
-// CleanURL normalises a URL reference intended for an outbound
-// HTTP Location header. The host is validated and lowercased
-// through core.SplitHostPort, converted to ASCII punycode via
-// idna.Display.ToASCII so non-ASCII labels are wire-safe, and
-// its port stripped when it matches the scheme's known default
-// (http/ws → 80, https/wss → 443). Scheme is preserved verbatim;
-// the path is reduced through Clean.
+// CleanURL normalises a URL reference. The host is validated and
+// put in its canonical ASCII form through core.SplitAddrPortASCII,
+// and its port stripped when it is empty or matches the scheme's
+// known default (http/ws → 80, https/wss → 443, ftp → 21). Scheme
+// is preserved verbatim; the path is reduced through Clean.
 //
 // Leading rooted /.. is silently stripped from the path —
 // browser URL resolution clamps /.. at root, and CleanURL
 // mirrors that semantics rather than signalling escape
 // attempts to the caller.
 //
-// CleanURL is a composer, not an origin validator. When dest
-// is derived from untrusted input, the caller must validate
-// origin or scheme before calling; CleanURL will happily
-// reassemble "https://evil.com/foo" as-is.
+// CleanURL changes how s is written, not where it points:
+// "https://evil.com/foo" comes back as it is. When s comes from
+// untrusted input, the caller must validate origin or scheme
+// before calling.
 //
-// Returns a non-nil error when url.Parse rejects the input or
-// core.SplitHostPort / idna rejects the host shape — either
-// indicates a malformed composition, a server-side bug rather
-// than an attack. Callers should surface this as 500.
+// Returns a non-nil error when url.Parse rejects the input,
+// core.SplitAddrPortASCII rejects the host or port, the URL
+// names no host under a scheme with a known default port, or the
+// authority holds more than one ":" outside brackets, has a colon
+// or an "@" but no host, or has port 0.
 func CleanURL(s string) (string, error) {
 	u, err := url.Parse(s)
 	if err != nil {
 		return "", err
 	}
-	if u.Host != "" {
-		host, err := doCleanHost(u.Scheme, u.Host)
+	switch {
+	case u.Host != "":
+		host, err := doCleanHost(u)
 		if err != nil {
 			return "", err
 		}
 		u.Host = host
+	case u.User != nil:
+		// an "@" but no host
+		return "", addrErr(u.Redacted(), errMissingHost)
+	case needsHost(u.Scheme):
+		// no host, under a scheme with a known default port
+		return "", addrErr(u.Redacted(), errMissingHost)
+	default:
+		// no authority, or an empty one, under a scheme with no
+		// known default port or under no scheme, as in "file:///x"
+		// or "/x"
 	}
 	if u.Path == "" {
 		return u.String(), nil
@@ -110,73 +129,94 @@ func CleanURL(s string) (string, error) {
 	return u.String(), nil
 }
 
-// doCleanHost normalises a URL-authority host[:port] for
-// CleanURL. Splits through core.SplitHostPort for IDN/IPv6-aware
-// validation and lowercasing, converts the resulting host to
-// ASCII punycode via idna.Display.ToASCII so u.String() doesn't
-// percent-escape non-ASCII labels on serialisation, strips the
-// port when it matches the scheme's known default, and
-// reassembles with IPv6 brackets as URL authorities require.
+// doCleanHost normalises the host[:port] of u for CleanURL. It
+// validates the host and port through checkCleanHost, drops the
+// port when it matches the scheme's known default, and joins
+// what remains.
 //
-// Returns a non-nil error when core.SplitHostPort or idna
-// rejects the host shape — surfaced to CleanURL's caller as a
-// malformed composition, not swallowed.
-func doCleanHost(scheme, hostPort string) (string, error) {
-	host, port, err := core.SplitHostPort(hostPort)
-	if err != nil {
-		return "", err
-	}
-	host, err = doCleanHostLabel(host)
-	if err != nil {
-		return "", err
-	}
-	if port == defaultPortFor(scheme) {
-		port = ""
-	}
-	if port == "" {
+// Returns a non-nil error when checkCleanHost rejects the
+// authority, surfaced to CleanURL's caller, not swallowed. A
+// refusal that names no address of its own names u instead, with
+// its password masked.
+func doCleanHost(u *url.URL) (string, error) {
+	host, port, err := checkCleanHost(u.Host)
+	switch {
+	case err != nil:
+		// bad host or port
+		return "", addrErr(u.Redacted(), err)
+	case port == "", port == defaultPortFor(u.Scheme):
+		// no port, or the scheme's default
 		return host, nil
+	default:
+		// host and port
+		return host + ":" + port, nil
 	}
-	return host + ":" + port, nil
 }
 
-// doCleanHostLabel takes the host returned by core.SplitHostPort
-// and shapes it for a URL authority: IPv4 in dotted-decimal,
-// IPv6 bracketed and canonicalised (netip.Addr.String() shortens
-// `::0001` → `::1` and lowercases hex digits), names converted
-// to ASCII punycode via idna.Display.ToASCII. The punycode step
-// sidesteps url.URL.String()'s percent-encoding of non-ASCII
-// bytes in u.Host — Unicode from core.SplitHostPort would
-// otherwise land as %XX on the wire.
-//
-// For names, RFC 1035's 63-byte-per-label limit is enforced
-// after the ASCII conversion: idna.Display doesn't verify DNS
-// length, and a punycode A-label expanded past 63 bytes would
-// otherwise reach clients that reject the redirect. IP literals
-// always fit well under the limit, so the check lives on the
-// name branch only.
-func doCleanHostLabel(host string) (string, error) {
-	if addr, ipErr := core.ParseAddr(host); ipErr == nil {
-		s := addr.String()
-		if addr.Is6() {
-			s = "[" + s + "]"
-		}
-		return s, nil
+// checkCleanHost splits hostPort through core.SplitAddrPortASCII,
+// which validates the host and port and puts the host in its
+// canonical ASCII form. An empty port is dropped before the split.
+// It returns the host as a URL authority writes it, an IPv6
+// address in brackets, and refuses an authority with more than one
+// ":" outside brackets, as an IPv6 address needs them, one with a
+// colon but no host and one with port 0, whose refusal names the
+// host and port.
+func checkCleanHost(hostPort string) (host, port string, err error) {
+	switch {
+	case !strings.HasPrefix(hostPort, "[") && strings.Count(hostPort, ":") > 1:
+		// more than one ":" outside brackets, as an IPv6
+		// address without them gives
+		return "", "", errTooManyColons
+	case hostPort == ":":
+		// a colon alone
+		return "", "", errMissingHost
+	default:
+		// url.Parse keeps the ":" of an empty port, as in
+		// "http://example.com:/x"
+		hostPort = strings.TrimSuffix(hostPort, ":")
 	}
+	addr, host, port, err := core.SplitAddrPortASCII(hostPort)
+	switch {
+	case err != nil:
+		// bad host or port
+		return "", "", err
+	case host == "":
+		// missing host
+		return "", "", errMissingHost
+	case port == "0":
+		// port 0, which the split returns without its padding,
+		// named by the host and port as given
+		return "", "", addrErr(hostPort, errInvalidPort)
+	case addr.Is6():
+		// IPv6 address, with or without a port
+		return "[" + host + "]", port, nil
+	default:
+		// IPv4 address or name, with or without a port
+		return host, port, nil
+	}
+}
 
-	// core.SplitHostPort's validName already gated host through
-	// idna.Display.ToUnicode; the matching ToASCII call in the
-	// same Display profile cannot reject what ToUnicode accepted.
-	// core.Must lets a future idna or core drift surface loudly.
-	s := core.Must(idna.Display.ToASCII(host))
-	for label := range strings.SplitSeq(s, ".") {
-		if len(label) > 63 {
-			return "", &net.AddrError{
-				Err:  "label exceeds 63-byte DNS limit",
-				Addr: host,
-			}
-		}
+// needsHost tells whether CleanURL requires a URL of the scheme to
+// name a host, which it does for a scheme with a known default port.
+func needsHost(scheme string) bool {
+	return defaultPortFor(scheme) != ""
+}
+
+// addrErr returns err when it is a *net.AddrError already, or a
+// new one naming addr with err as the reason, and nil for a nil
+// err.
+func addrErr(addr string, err error) *net.AddrError {
+	switch e := err.(type) {
+	case nil:
+		// nothing to wrap
+		return nil
+	case *net.AddrError:
+		// names its own address; a typed nil stays nil
+		return e
+	default:
+		// a reason, named by addr
+		return &net.AddrError{Err: err.Error(), Addr: addr}
 	}
-	return s, nil
 }
 
 // defaultPortFor returns the port a URL of the scheme takes when the
@@ -188,6 +228,8 @@ func defaultPortFor(scheme string) string {
 		return "80"
 	case "https", "wss":
 		return "443"
+	case "ftp":
+		return "21"
 	default:
 		// a scheme with no known default port
 		return ""

@@ -56,6 +56,7 @@ func makeValidateRemoteTestCases() []core.TestCase {
 		newValidateRemoteTestCase("valid TCP IP:port", "192.168.1.1:443", false),
 		newValidateRemoteTestCase("valid TCP localhost:port", "localhost:3000", false),
 		newValidateRemoteTestCase("valid TCP IPv6", "[::1]:8080", false),
+		newValidateRemoteTestCase("valid TCP empty host", ":8080", false),
 
 		// Valid Unix socket addresses
 		newValidateRemoteTestCase("valid Unix with prefix", "unix:/var/run/app.sock", false),
@@ -74,7 +75,6 @@ func makeValidateRemoteTestCases() []core.TestCase {
 		newValidateRemoteTestCase("TCP colon no port", "example.com:", true),
 		newValidateRemoteTestCase("TCP port zero", "localhost:0", true),
 		newValidateRemoteTestCase("TCP port zero IPv6", "[::1]:0", true),
-		newValidateRemoteTestCase("TCP empty host", ":8080", true),
 		newValidateRemoteTestCase("Unix empty after prefix", "unix:", true),
 		newValidateRemoteTestCase("abstract socket empty name", "@", true),
 		newValidateRemoteTestCase("Unix path too long", "/"+strings.Repeat("a", 107), true),
@@ -181,6 +181,17 @@ func runTestNewUnixSocketConfig(t *testing.T) {
 	core.AssertNotNil(t, client, "client")
 }
 
+func runTestNewEmptyHostConfig(t *testing.T) {
+	cfg := &reconnect.Config{
+		Context: context.Background(),
+		Remote:  ":8080",
+	}
+
+	client, err := reconnect.New(cfg)
+	core.AssertNoError(t, err, "new client with an empty host")
+	core.AssertNotNil(t, client, "client")
+}
+
 func runTestNewInvalidConfig(t *testing.T) {
 	cfg := &reconnect.Config{
 		Context: context.Background(),
@@ -195,5 +206,6 @@ func runTestNewInvalidConfig(t *testing.T) {
 func TestNew(t *testing.T) {
 	t.Run("valid config", runTestNewValidConfig)
 	t.Run("Unix socket config", runTestNewUnixSocketConfig)
+	t.Run("empty host config", runTestNewEmptyHostConfig)
 	t.Run("invalid config", runTestNewInvalidConfig)
 }

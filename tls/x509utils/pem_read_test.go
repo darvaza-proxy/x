@@ -230,7 +230,7 @@ func TestReadPEMAbort(t *testing.T) {
 func TestReadPEMNilCallback(t *testing.T) {
 	// two blocks, so the loop iterates with the callback skipped each time.
 	err := x509utils.ReadPEM(bytes.Repeat(testPEM(), 2), nil)
-	core.AssertNoError(t, err, "nil cb")
+	core.AssertNoError(t, err, "nil callback")
 }
 
 // testPEM encodes a single test PEM block.
@@ -408,9 +408,9 @@ func readDirPEMTestCases() []readDirPEMTestCase {
 			core.ErrInvalid, 3),
 		// same, but the failing file lives in the sub-directory, so the error
 		// bubbles up through the recursive descent.
-		newReadDirPEMTestCaseError("aggregates subdir errors", pemBadSubdirFS(), ".",
+		newReadDirPEMTestCaseError("aggregates sub-directory errors", pemBadSubdirFS(), ".",
 			core.ErrInvalid, 3),
-		newReadDirPEMTestCaseError("missing dir", pemGoodFS(), "nope",
+		newReadDirPEMTestCaseError("missing directory", pemGoodFS(), "nope",
 			fs.ErrNotExist, 0),
 	)
 }
@@ -423,7 +423,7 @@ func TestReadDirPEM(t *testing.T) {
 // nothing to run, so the walk is skipped without error.
 func TestReadDirPEMNilCallback(t *testing.T) {
 	err := x509utils.ReadDirPEM(pemGoodFS(), ".", nil)
-	core.AssertNoError(t, err, "nil cb")
+	core.AssertNoError(t, err, "nil callback")
 }
 
 // TestReadStringPEMFromFS covers the file and directory paths ReadStringPEM
