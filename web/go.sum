@@ -1,5 +1,5 @@
-darvaza.org/core v0.23.4 h1:ADjCwYoCfTwjOEvVRjufj8suAdOXvqfk3Vhb+iwCIO8=
-darvaza.org/core v0.23.4/go.mod h1:J4e8C8EAiASH13I24EBzxlyuL5MbLJGmJFdUe4slLng=
+darvaza.org/core v0.23.5 h1:/j+sSC30qz1BTcQfhEEKLvH9lgAtN34yLQeysI7y7eg=
+darvaza.org/core v0.23.5/go.mod h1:J4e8C8EAiASH13I24EBzxlyuL5MbLJGmJFdUe4slLng=
 darvaza.org/x/fs v0.8.2 h1:c24aXSPsTp6hobGW/lBaWOujq9plEZo4yMUz+hw8cS0=
 darvaza.org/x/fs v0.8.2/go.mod h1:wMHvZsLiqjor8M7VfeJ8w2OnVQAsPrY9eL8YrAl/JOk=
 github.com/gobwas/glob v1.1.0 h1:CS8tIr7+5fu50N+tKsQy3osOU5jmhjHv0/ildcKAn2Q=
