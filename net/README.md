@@ -54,14 +54,14 @@ socket option control.
 
 ```go
 cfg := &bind.Config{
-    Interfaces: []string{"lo", "eth0"},
-    Port: 8080,
+    Interfaces:   []string{"lo", "eth0"},
+    Port:         8080,
     PortAttempts: 4,
-    ReusePort: true,
-    KeepAlive: 30 * time.Second,
+    ReusePort:    true,
+    KeepAlive:    30 * time.Second,
 }
 
-listeners, err := bind.Bind(cfg)
+tcpListeners, udpListeners, err := bind.Bind(cfg)
 ```
 
 Features:
@@ -74,29 +74,35 @@ Features:
 
 ### `reconnect`
 
-Generic reconnecting TCP client with automatic retry and lifecycle management.
+Generic reconnecting client for TCP and Unix domain sockets, with automatic
+retry and lifecycle management.
 
 ```go
 cfg := &reconnect.Config{
-    Address: "server:9000",
-    DialTimeout: 5 * time.Second,
-    RetryWait: 1 * time.Second,
-    RetryBackoff: true,
+    Context:        ctx,
+    Logger:         logger,
+    Remote:         "server:9000",
+    DialTimeout:    5 * time.Second,
+    ReconnectDelay: time.Second,
+    OnConnect:      onConnect,
+    OnSession:      onSession, // blocks until the session is done
+    OnError:        onError,
 }
 
-client := reconnect.NewClient(cfg,
-    reconnect.WithLogger(logger),
-    reconnect.WithOnConnect(onConnect),
-    reconnect.WithOnError(onError),
-)
+client, err := reconnect.New(cfg)
+if err != nil {
+    return err
+}
 
-// Start with automatic reconnection
-err := client.Spawn(ctx)
+// Start the reconnection loop
+if err := client.Connect(); err != nil {
+    return err
+}
 ```
 
 Features:
 
-* Automatic connection retry with backoff.
+* Automatic connection retry after a configurable delay.
 * Session management with lifecycle callbacks.
 * Context-based cancellation.
 * Thread-safe connection handling.
@@ -122,31 +128,42 @@ go get darvaza.org/x/net
 
 ```go
 // Custom listener with socket options
-control := bind.ControlFunc(func(fd uintptr) error {
-    // Set custom socket options
-    return bind.SetReusePort(fd, true)
-})
+lc := bind.NewListenConfig(ctx, 30*time.Second)
+lc.Control = func(_, _ string, conn syscall.RawConn) error {
+    var err error
+    ctrlErr := conn.Control(func(fd uintptr) {
+        err = setSocketOptions(fd)
+    })
+    if ctrlErr != nil {
+        return ctrlErr
+    }
+    return err
+}
 
-ln, err := bind.ListenTCP("tcp", addr, control)
+ln, err := lc.ListenTCP("tcp", addr)
 ```
 
 ### Connection Lifecycle Management
 
 ```go
-client := reconnect.NewClient(cfg,
-    reconnect.WithOnConnect(func(ctx context.Context, conn net.Conn) error {
-        // Initialize connection
+cfg := &reconnect.Config{
+    Remote: "server:9000",
+
+    OnConnect: func(ctx context.Context, conn net.Conn) error {
+        // Initialise the connection
         return nil
-    }),
-    reconnect.WithOnSession(func(ctx context.Context) error {
-        // Handle active session
+    },
+    OnSession: func(ctx context.Context) error {
+        // Handle the active session; block until done
         return nil
-    }),
-    reconnect.WithOnDisconnect(func(ctx context.Context, conn net.Conn) error {
-        // Cleanup on disconnect
+    },
+    OnDisconnect: func(ctx context.Context, conn net.Conn) error {
+        // Clean up after the connection has been closed
         return nil
-    }),
-)
+    },
+}
+
+client, err := reconnect.New(cfg)
 ```
 
 ## Dependencies

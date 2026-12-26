@@ -59,6 +59,10 @@ cfg := &reconnect.Config{
 
     // Retry configuration.
     ReconnectDelay: time.Second,  // Delay between reconnection attempts.
+
+    // Session handler. It blocks until the session ends; without one,
+    // each connection is closed as soon as it is established.
+    OnSession: handleSession,
 }
 
 // Create client.

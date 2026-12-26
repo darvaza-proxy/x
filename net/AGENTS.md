@@ -38,7 +38,7 @@ For detailed API documentation and usage examples, see [README.md](README.md).
 
 #### reconnect Package
 
-- Automatic connection retry with backoff.
+- Automatic connection retry after a configurable delay.
 - Support for both TCP and Unix domain sockets.
 - Automatic network type detection from address patterns.
 - Session management with lifecycle callbacks.
@@ -72,7 +72,7 @@ The package follows several design principles:
 
 Key patterns:
 
-- Config structs for complex initialization.
+- Config structs for complex initialisation.
 - Callback-based lifecycle management.
 - Interface-based abstraction for extensibility.
 - Atomic operations for state management.
@@ -103,17 +103,24 @@ goes back to the caller still needs its own goroutine; `waitWithin` and
 
 ```go
 cfg := &bind.Config{
-    Interfaces: []string{"lo", "eth0"},
-    Port: 8080,
+    Interfaces:   []string{"lo", "eth0"},
+    Port:         8080,
     PortAttempts: 4,
-    ReusePort: true,
-    KeepAlive: 30 * time.Second,
+    ReusePort:    true,
+    KeepAlive:    30 * time.Second,
 }
 
-listeners, err := bind.Bind(cfg)
-for _, l := range listeners {
-    defer l.Close()
-    go handleListener(l)
+tcpListeners, udpListeners, err := bind.Bind(cfg)
+if err != nil {
+    return err
+}
+
+// The handlers close what they are given.
+for _, ln := range tcpListeners {
+    go handleListener(ln)
+}
+for _, conn := range udpListeners {
+    go handlePackets(conn)
 }
 ```
 
@@ -125,6 +132,7 @@ cfg := &reconnect.Config{
     Logger:         logger,
     DialTimeout:    5 * time.Second,
     ReconnectDelay: time.Second,
+    OnSession:      onSession, // blocks until the session is done
 }
 
 client, err := reconnect.New(cfg)
@@ -142,12 +150,19 @@ if err := client.Connect(); err != nil {
 
 ```go
 // Custom listener with socket options
-control := bind.ControlFunc(func(fd uintptr) error {
-    // Set custom socket options
-    return bind.SetReusePort(fd, true)
-})
+lc := bind.NewListenConfig(ctx, 30*time.Second)
+lc.Control = func(_, _ string, conn syscall.RawConn) error {
+    var err error
+    ctrlErr := conn.Control(func(fd uintptr) {
+        err = setSocketOptions(fd)
+    })
+    if ctrlErr != nil {
+        return ctrlErr
+    }
+    return err
+}
 
-ln, err := bind.ListenTCP("tcp", addr, control)
+ln, err := lc.ListenTCP("tcp", addr)
 ```
 
 ### Connection Lifecycle
