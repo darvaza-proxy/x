@@ -202,17 +202,24 @@ GitHub Actions workflows:
 - **Platforms workflow** (`.github/workflows/platforms.yml`):
   Cross-platform test and race, with the macOS and Windows runners
   gated behind Linux jobs.
-  - `vet` cross-compiles the non-host targets (windows, darwin) with
-    `make vet`. `go vet` compiles every module's packages and tests for
-    the target without running them, so a compile error on either
-    target fails here, before the native jobs start.
-  - `linux-test` (Go 1.25, 1.26 and 1.27) and `linux-race` run the suites on
-    Linux.
-  - The native `test` (macOS, Windows × Go 1.25, 1.26 and 1.27) and `race`
-    (macOS, Windows) jobs declare `needs:` on the Linux gates, so a
-    cross-compile break or a Linux failure skips them. macOS installs
-    the GNU userland and selects it through the build's
+  - `vet` runs `make tidy` for the windows and darwin targets, in a job
+    for each of Go 1.25, 1.26 and 1.27. Its `go vet` compiles every
+    module's packages and tests for the target without running them, and
+    golangci-lint and revive check the files build constraints exclude on
+    Linux. The second target runs even when the first fails.
+  - `linux-test` runs the suites on Linux under Go 1.25, 1.26 and 1.27,
+    and the race detector under 1.27.
+  - `macos-test` is a single job, as macOS runners are scarce. It runs the
+    suites and the race detector under Go 1.27, then the suites under
+    1.26 and 1.25, stopping at the first failure. It installs the GNU
+    userland and selects it through the build's
     `SED`/`GREP`/`SORT`/`XARGS` overrides.
+  - `windows-test` runs the suites in a job for each Go version, and the
+    race detector under 1.27.
+  - `macos-test` and `windows-test` declare `needs:` on `vet` and
+    `linux-test`, so a failure in either skips them.
+- The Go versions in the workflows are updated by hand; `renovate.json`
+  keeps Renovate off them.
 - Workflows skip branches ending in `-wip`.
 
 ### Codecov Integration
