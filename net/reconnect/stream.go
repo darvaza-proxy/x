@@ -122,7 +122,11 @@ func (s *StreamSession[_, _]) onCancel(_ context.Context, cause error) {
 var noopHook = func() error { return nil }
 
 func (s *StreamSession[_, _]) setDefaults() {
-	s.Context = core.Coalesce(s.Context, context.Background())
+	if s.Context == nil {
+		// not through core.Coalesce, which takes the background
+		// context, an empty struct, for a zero value and skips it.
+		s.Context = context.Background()
+	}
 	if s.wg.Parent == nil {
 		s.wg.Parent = s.Context
 	}

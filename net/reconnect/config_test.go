@@ -86,6 +86,52 @@ func TestValidateRemote(t *testing.T) {
 	core.RunTestCases(t, makeValidateRemoteTestCases())
 }
 
+func runTestConfigSetDefaultsContextUnset(t *testing.T) {
+	cfg := &reconnect.Config{
+		Remote: remoteTCP,
+	}
+
+	core.AssertMustNoError(t, cfg.SetDefaults(), "set defaults")
+	core.AssertEqual(t, context.Background(), cfg.Context, "context")
+}
+
+func runTestConfigSetDefaultsContextGiven(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	cfg := &reconnect.Config{
+		Context: ctx,
+		Remote:  remoteTCP,
+	}
+
+	core.AssertMustNoError(t, cfg.SetDefaults(), "set defaults")
+	core.AssertSame(t, ctx, cfg.Context, "context")
+}
+
+// runTestConfigSetDefaultsContextBound clears the context of a [Config]
+// in use by a [reconnect.Client], and gets the client's back.
+func runTestConfigSetDefaultsContextBound(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	cfg := &reconnect.Config{
+		Context: ctx,
+		Remote:  remoteTCP,
+	}
+	_, err := reconnect.New(cfg)
+	core.AssertMustNoError(t, err, "new client")
+
+	cfg.Context = nil
+	core.AssertMustNoError(t, cfg.SetDefaults(), "set defaults")
+	core.AssertSame(t, ctx, cfg.Context, "context")
+}
+
+func TestConfigSetDefaultsContext(t *testing.T) {
+	t.Run("unset", runTestConfigSetDefaultsContextUnset)
+	t.Run("given", runTestConfigSetDefaultsContextGiven)
+	t.Run("bound", runTestConfigSetDefaultsContextBound)
+}
+
 func runTestConfigValidValidConfig(t *testing.T) {
 	cfg := &reconnect.Config{
 		Context: context.Background(),
@@ -170,6 +216,16 @@ func runTestNewValidConfig(t *testing.T) {
 	core.AssertNotNil(t, client, "client")
 }
 
+func runTestNewWithoutContext(t *testing.T) {
+	cfg := &reconnect.Config{
+		Remote: remoteTCP,
+	}
+
+	client, err := reconnect.New(cfg)
+	core.AssertNoError(t, err, "new client without a context")
+	core.AssertNotNil(t, client, "client")
+}
+
 func runTestNewUnixSocketConfig(t *testing.T) {
 	cfg := &reconnect.Config{
 		Context: context.Background(),
@@ -205,6 +261,7 @@ func runTestNewInvalidConfig(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("valid config", runTestNewValidConfig)
+	t.Run("without a context", runTestNewWithoutContext)
 	t.Run("Unix socket config", runTestNewUnixSocketConfig)
 	t.Run("empty host config", runTestNewEmptyHostConfig)
 	t.Run("invalid config", runTestNewInvalidConfig)

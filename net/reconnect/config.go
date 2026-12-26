@@ -26,6 +26,8 @@ var (
 
 // Config describes the operation of the Client.
 type Config struct {
+	// Context is the parent of the [Client]'s own context, and defaults
+	// to [context.Background].
 	Context context.Context
 	Logger  slog.Logger
 
@@ -100,9 +102,14 @@ func (cfg *Config) SetDefaults() error {
 		return err
 	}
 
-	if cfg.Context == nil {
-		// either the immutable context or a fresh one
-		cfg.Context = core.Coalesce(cfg.ctx, context.Background())
+	switch {
+	case cfg.Context != nil:
+		// given
+	case cfg.ctx != nil:
+		// bound to a client
+		cfg.Context = cfg.ctx
+	default:
+		cfg.Context = context.Background()
 	}
 
 	if cfg.WaitReconnect == nil {

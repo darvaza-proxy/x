@@ -249,6 +249,16 @@ func newSpawnedSession(t *testing.T) (*reconnect.StreamSession[string, string],
 	return s, got
 }
 
+// TestStreamSessionDefaultContext verifies a session spawned without a
+// context takes the background one.
+func TestStreamSessionDefaultContext(t *testing.T) {
+	s, _ := newSpawnedSession(t)
+	core.AssertEqual(t, context.Background(), s.Context, "Context")
+
+	shutdownWithin(t, s)
+	assertWaitReturns(t, s, "Wait")
+}
+
 // TestStreamSessionGo covers the session's own Go and GoCatch on a
 // live session: the worker runs under the session's context, and its
 // error ends the session unless a catch absorbs it.
