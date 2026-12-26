@@ -635,7 +635,7 @@ func (wg *Group) newShutdownTask(
 			// hold the task open until fn has wound down too. Its
 			// error arrives after cancellation, so it can no longer
 			// become the cause and is discarded like any other.
-			<-errCh
+			<-errCh //nolint:errcheck // staticcheck refuses an explicit discard
 		}
 	}
 }

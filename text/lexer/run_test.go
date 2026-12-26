@@ -2,6 +2,7 @@ package lexer_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"darvaza.org/core"
@@ -38,8 +39,7 @@ func sum(values ...int) int {
 
 func newChainCounter(deltas ...int) (c *runCounter, start lexer.StateFn[*runCounter]) {
 	states := make([]lexer.StateFn[*runCounter], len(deltas))
-	for i := len(deltas) - 1; i >= 0; i-- {
-		delta := deltas[i]
+	for i, delta := range slices.Backward(deltas) {
 		var next lexer.StateFn[*runCounter]
 		if i+1 < len(states) {
 			next = states[i+1]
