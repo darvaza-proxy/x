@@ -15,9 +15,9 @@ var _ core.TestCase = handleTestCase{}
 var _ core.TestCase = openTestCase{}
 
 type handleTestCase struct {
+	wantErr error
 	name    string
 	handle  fssyscall.Handle
-	wantErr bool
 }
 
 func (tc handleTestCase) Name() string {
@@ -27,14 +27,14 @@ func (tc handleTestCase) Name() string {
 func (tc handleTestCase) Test(t *testing.T) {
 	err := tc.handle.Close()
 
-	if tc.wantErr {
-		core.AssertError(t, err, "close error")
+	if tc.wantErr != nil {
+		core.AssertErrorIs(t, err, tc.wantErr, "close error")
 	} else {
 		core.AssertNoError(t, err, "close")
 	}
 }
 
-func newHandleTestCase(name string, handle fssyscall.Handle, wantErr bool) handleTestCase {
+func newHandleTestCase(name string, handle fssyscall.Handle, wantErr error) handleTestCase {
 	return handleTestCase{
 		name:    name,
 		handle:  handle,
@@ -80,30 +80,22 @@ func newOpenTestCase(name, filename string, mode int, perm fs.FileMode, wantErr 
 }
 
 func TestHandleClose(t *testing.T) {
-	// Create a temporary file to get a valid handle
-	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_test_*.tmp"))
-	defer func() {
-		_ = tempFile.Close()
-	}()
-
-	validHandle := fssyscall.Handle(tempFile.Fd())
+	// The row closes the handle, and nothing else may: the system can
+	// give its number to another file once it is closed.
+	validHandle, err := fssyscall.Open(newTestFile(t), os.O_RDONLY, 0)
+	core.AssertMustNoError(t, err, "open handle")
 
 	testCases := []handleTestCase{
-		newHandleTestCase("close valid handle", validHandle, false),
-		newHandleTestCase("close zero handle", fssyscall.ZeroHandle, true),
+		newHandleTestCase("close valid handle", validHandle, nil),
+		newHandleTestCase("close zero handle", fssyscall.ZeroHandle, syscall.EBADF),
 	}
 
 	core.RunTestCases(t, testCases)
 }
 
 func TestOpen(t *testing.T) {
-	// Create a temporary file for testing
-	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_open_test_*.tmp"))
-	tempFileName := tempFile.Name()
-	_ = tempFile.Close()
-
 	testCases := []openTestCase{
-		newOpenTestCase("open existing file", tempFileName, os.O_RDONLY, 0644, false),
+		newOpenTestCase("open existing file", newTestFile(t), os.O_RDONLY, 0644, false),
 		newOpenTestCase("open non-existent file", "/non-existent/file", os.O_RDONLY, 0644, true),
 	}
 
@@ -135,6 +127,7 @@ func runTestIsZeroFalse(t *testing.T) {
 func TestHandleLocking(t *testing.T) {
 	t.Run("lock unlock sequence", runTestHandleLockSequence)
 	t.Run("try lock on unlocked handle", runTestHandleTryLock)
+	t.Run("zero handle", runTestHandleLockZero)
 }
 
 func runTestHandleLockSequence(t *testing.T) {
@@ -173,80 +166,28 @@ func runTestHandleTryLock(t *testing.T) {
 	core.AssertNoError(t, err, "unlock after try lock")
 }
 
+func runTestHandleLockZero(t *testing.T) {
+	core.AssertErrorIs(t, fssyscall.LockEx(fssyscall.ZeroHandle),
+		syscall.EBADF, "lock error")
+	core.AssertErrorIs(t, fssyscall.TryLockEx(fssyscall.ZeroHandle),
+		syscall.EBADF, "try lock error")
+	core.AssertErrorIs(t, fssyscall.UnlockEx(fssyscall.ZeroHandle),
+		syscall.EBADF, "unlock error")
+}
+
 func TestConcurrentLocking(t *testing.T) {
 	t.Run("try lock on already locked file", runTestConcurrentTryLock)
 }
 
 func runTestConcurrentTryLock(t *testing.T) {
-	// Create a temporary file for shared access
-	tempFile := core.Must(os.CreateTemp(t.TempDir(), "syscall_concurrent_test_*.tmp"))
-	defer func() {
-		_ = tempFile.Close()
-	}()
+	filename := newTestFile(t)
+	holder := openTestHandle(t, filename)
+	contender := openTestHandle(t, filename)
 
-	tryLockErr := runConcurrentLockTest(tempFile.Name())
+	core.AssertMustNoError(t, fssyscall.LockEx(holder), "lock")
+	core.AssertErrorIs(t, fssyscall.TryLockEx(contender), syscall.EBUSY,
+		"try lock on locked file")
 
-	core.AssertError(t, tryLockErr, "try lock on locked file")
-	core.AssertErrorIs(t, tryLockErr, syscall.EBUSY, "error type")
-}
-
-func runConcurrentLockTest(filename string) error {
-	lockReadyErr := make(chan error, 1)
-	tryLockDone := make(chan error, 1)
-	unlockDone := make(chan struct{})
-
-	go holdLockAndWait(filename, lockReadyErr, unlockDone)
-	go attemptTryLock(filename, lockReadyErr, tryLockDone)
-
-	tryLockErr := <-tryLockDone
-	close(unlockDone)
-
-	return tryLockErr
-}
-
-func holdLockAndWait(filename string, lockReadyErr chan error, unlockDone chan struct{}) {
-	file, err := os.Open(filename)
-	if err != nil {
-		lockReadyErr <- err
-		return
-	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	handle := fssyscall.Handle(file.Fd())
-	err = fssyscall.LockEx(handle)
-	if err != nil {
-		lockReadyErr <- err
-		return
-	}
-
-	// Signal successful lock acquisition
-	lockReadyErr <- nil
-	<-unlockDone
-	_ = fssyscall.UnlockEx(handle)
-}
-
-func attemptTryLock(filename string, lockReadyErr, tryLockDone chan error) {
-	// Wait for lock holder to signal success or failure
-	lockErr := <-lockReadyErr
-	if lockErr != nil {
-		// Lock holder failed, propagate the error
-		tryLockDone <- lockErr
-		return
-	}
-
-	// Lock was successfully acquired by holder, now attempt TryLock
-	file, err := os.Open(filename)
-	if err != nil {
-		tryLockDone <- err
-		return
-	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	handle := fssyscall.Handle(file.Fd())
-	err = fssyscall.TryLockEx(handle)
-	tryLockDone <- err
+	core.AssertMustNoError(t, fssyscall.UnlockEx(holder), "unlock")
+	core.AssertNoError(t, fssyscall.TryLockEx(contender), "try lock once unlocked")
 }

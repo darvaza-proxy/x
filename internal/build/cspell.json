@@ -38,6 +38,7 @@
     "dialer",
     "dialing",
     "dotdot",
+    "EBADF",
     "ebitengine",
     "EBUSY",
     "ECONN",

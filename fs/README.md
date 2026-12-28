@@ -194,10 +194,11 @@ through platform-specific syscalls.
 
 ### Handle Operations
 
-* `LockEx(Handle) error` - acquire exclusive advisory lock.
-* `UnlockEx(Handle) error` - release advisory lock.
+* `LockEx(Handle) error` - acquire exclusive lock.
+* `UnlockEx(Handle) error` - release lock.
 * `TryLockEx(Handle) error` - attempt non-blocking exclusive lock.
-* `Open(filename, mode, perm) (Handle, error)` - open file and return handle.
+* `Open(filename, mode, perm) (Handle, error)` - open file and return handle,
+  which child processes don't inherit.
 
 ### os.File Convenience Functions
 
@@ -209,11 +210,14 @@ through platform-specific syscalls.
 
 The implementation uses native APIs on each platform:
 
-* **Unix**: Uses `flock()` syscalls with `LOCK_EX` and `LOCK_NB` flags.
-* **Windows**: Uses `LockFileEx()` and `UnlockFileEx()` Win32 APIs.
+* **Unix**: Uses `flock()` syscalls with `LOCK_EX` and `LOCK_NB` flags. The
+  locks are advisory.
+* **Windows**: Uses `LockFileEx()` and `UnlockFileEx()` Win32 APIs. The system
+  enforces the locks against other handles.
 
 All platforms return `syscall.EBUSY` when `TryLockEx` cannot acquire a lock
-immediately, providing consistent error handling across systems.
+immediately, providing consistent error handling across systems. The
+`Handle` operations return `syscall.EBADF` for a zero `Handle`.
 
 ## Development
 
